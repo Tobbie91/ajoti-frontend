@@ -20,7 +20,7 @@ export interface PayContributionModalProps {
   nextDeadline?: string;
   nextPaymentFallback?: string;
   /** Fires with the fresh contribution the backend returned, for parent list refresh. */
-  onPaid?: (contribution: CircleContribution) => void;
+  onPaid?: (contribution: CircleContribution, remainingKobo: bigint) => void;
   /** Refreshes account data after committed debt recovery, without inventing a contribution. */
   onBalanceChanged?: () => void;
 }
@@ -42,6 +42,7 @@ export function PayContributionModal({
   const [step, setStep] = useState<Step>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [pendingMsg, setPendingMsg] = useState("");
+  const [receipt, setReceipt] = useState<{ amount: string; remaining: bigint } | null>(null);
   const [debtRecovery, setDebtRecovery] = useState<DebtRecoverySummary | null>(null);
   const [walletAvailable, setWalletAvailable] = useState<bigint | null>(null);
   const [submittedCycleNumber, setSubmittedCycleNumber] = useState<number | null>(null);
@@ -72,6 +73,7 @@ export function PayContributionModal({
     setStep("idle");
     setErrorMsg("");
     setDebtRecovery(null);
+    setReceipt(null);
     setSubmittedCycleNumber(null);
     setWalletAvailable(null);
     setWalletError(false);
@@ -81,7 +83,7 @@ export function PayContributionModal({
   }, [opened]);
 
   async function handleConfirm() {
-    if (nextCycleNumber == null || !hasAvailableFunds || walletError) return;
+    if (nextCycleNumber == null || amountKobo === null || !hasAvailableFunds || walletError) return;
     const cycleBeingPaid = nextCycleNumber;
     setSubmittedCycleNumber(cycleBeingPaid);
     setStep("submitting");
@@ -109,11 +111,16 @@ export function PayContributionModal({
         setStep("pending");
         return;
       }
-      if (!("id" in contribution)) throw new Error("Check your payment history before trying again.");
+      const paid = kobo(contribution.amount);
+      if (!("id" in contribution) || paid === null || paid <= 0n || contribution.cycleNumber !== cycleBeingPaid) {
+        throw new Error("Check your payment history before trying again.");
+      }
+      const remaining = paid < amountKobo ? amountKobo - paid : 0n;
+      setReceipt({ amount: contribution.amount, remaining });
       if (recovery && (kobo(recovery.repaidAmount) ?? 0n) > 0n) {
         notifications.show({ title: "Debt repayment recorded", message: `Debt repaid: ${formatKobo(recovery.repaidAmount)}. Remaining debt: ${formatKobo(recovery.remainingDebt)}.`, color: "green" });
       }
-      if (onPaid) onPaid(contribution);
+      onPaid?.(contribution, remaining);
       setStep("done");
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "Something went wrong");
@@ -127,7 +134,7 @@ export function PayContributionModal({
       onClose={() => {
         if (step !== "submitting") onClose();
       }}
-      title={step === "debt" ? recoveryBlocked ? "Debt repayment needs attention" : "Debt repayment recorded" : step === "done" ? "Contribution Successful" : step === "pending" ? "Payment Pending" : isEarlyPayment ? `Pay Cycle ${nextCycleNumber} Early` : "Make Contribution"}
+      title={step === "debt" ? recoveryBlocked ? "Debt repayment needs attention" : "Debt repayment recorded" : step === "done" ? (receipt?.remaining ? "Partial Contribution" : "Contribution Successful") : step === "pending" ? "Payment Pending" : isEarlyPayment ? `Pay Cycle ${nextCycleNumber} Early` : "Make Contribution"}
       centered
       radius="md"
     >
@@ -150,10 +157,12 @@ export function PayContributionModal({
             <IconCheck size={32} color="#02A36E" />
           </div>
           <Text fw={700} className="text-[18px] text-[#0F172A]">
-            Payment confirmed!
+            {receipt?.remaining ? "Partial payment confirmed" : "Payment confirmed!"}
           </Text>
           <Text fw={400} className="text-center text-[13px] text-[#6B7280]">
-            Your contribution for Cycle {displayedCycleNumber} has been recorded.
+            {receipt?.remaining
+              ? `${formatKobo(receipt.amount)} paid toward Cycle ${displayedCycleNumber}. ${formatKobo(receipt.remaining.toString())} remaining.`
+              : `Your contribution for Cycle ${displayedCycleNumber} has been recorded.`}
           </Text>
           <button
             onClick={onClose}

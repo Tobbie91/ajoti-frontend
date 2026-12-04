@@ -984,8 +984,8 @@ export function Rosca() {
         nextDeadline={payPlan?.nextDeadlineRaw}
         nextPaymentFallback={payPlan?.nextContribution}
         onBalanceChanged={() => setRefreshVersion(value => value + 1)}
-        onPaid={() => {
-          setPayPlan(null);
+        onPaid={(_, remaining) => {
+          if (remaining === 0n) setPayPlan(null);
           setRefreshVersion((v) => v + 1);
         }}
       />

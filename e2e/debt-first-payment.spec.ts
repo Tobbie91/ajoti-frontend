@@ -57,7 +57,7 @@ for (const status of ['COMPLETED', 'PENDING']) {
   test(`a ${status.toLowerCase()} contribution shows the debt recovery already committed`, async ({ page }) => {
     await mockRoscaReads(page, { duration: 5 })
     await page.route('**/api/rosca/family/contributions', route => route.request().method() === 'POST'
-      ? route.fulfill({ json: { data: { id: 'receipt', status, amount: '5000000', penaltyAmount: '0', paidAt: '2026-11-01T00:00:00Z', cycleNumber: 1, debtRecovery: { repaidAmount: '12345', remainingDebt: '0', repayments: [] } } } })
+      ? route.fulfill({ json: { data: { id: 'receipt', status, amount: '5000000', penaltyAmount: '0', paidAt: '2026-11-01T00:00:00Z', cycleNumber: route.request().postDataJSON().cycleNumber, debtRecovery: { repaidAmount: '12345', remainingDebt: '0', repayments: [] } } } })
       : route.fallback())
     await page.goto('/rosca?tab=joined', { waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: /^Pay contribution$/i }).first().click()
@@ -108,3 +108,20 @@ test('a failed debt read remains unavailable until retry confirms no outstanding
   await expect(notice).toHaveCount(0)
 })
 
+
+test('a settled partial payment shows the amount credited and the unpaid remainder', async ({ page }) => {
+  await mockRoscaReads(page, { duration: 5 })
+  await page.route('**/api/rosca/family/contributions', route => route.request().method() === 'POST'
+    ? route.fulfill({ json: { data: {
+      id: 'partial', status: 'COMPLETED', amount: '1500000', penaltyAmount: '0',
+      cycleNumber: route.request().postDataJSON().cycleNumber, paidAt: '2026-11-01T00:00:00Z',
+    } } })
+    : route.fallback())
+  await page.goto('/rosca?tab=joined', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: /^Pay contribution$/i }).first().click()
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('button', { name: 'Confirm & Pay' }).click()
+  await expect(modal).toContainText('Partial payment confirmed')
+  await expect(modal).toContainText('₦15,000.00 paid')
+  await expect(modal).toContainText('₦35,000.00 remaining')
+})

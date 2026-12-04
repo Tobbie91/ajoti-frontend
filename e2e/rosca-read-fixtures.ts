@@ -9,6 +9,17 @@ export const circle = {
   members: [{ userId: 'member', name: 'Test Member', status: 'ACTIVE', position: 3 }],
 }
 
+export const joinTerms = {
+  hash: 'current-terms',
+  snapshot: {
+    version: 1,
+    circle: { id: circle.id, name: circle.name, contributionAmountKobo: circle.contributionAmount, currency: 'NGN', frequency: circle.frequency, durationCycles: 5, firstContributionDeadline: null, contributionCutoffTime: null, payoutTime: '18:00' },
+    collateral: { ratioBps: 1000, amountKobo: '500000', reservation: 'Collateral is reserved.', beforeStart: 'Collateral is released if the circle is cancelled.', afterStart: 'Exit conditions apply after start.', lateFeeShortfall: 'Late fees may apply.', postStartExitPenaltyBps: 2500 },
+    payoutFee: { flatFeeKobo: '0', note: '' },
+    missedContribution: { afterCutoffBeforeMidnight: 'Late payment rules apply.', afterMidnight: '', bridge: '', repeatDefault: '' },
+  },
+}
+
 export async function mockRoscaReads(page: Page, state: { duration: number; buckets?: unknown; history?: unknown[] }) {
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({
     id: 'member', firstName: 'Test', lastName: 'Member', role: 'MEMBER', status: 'ACTIVE',
@@ -18,6 +29,7 @@ export async function mockRoscaReads(page: Page, state: { duration: number; buck
     if (!path.startsWith('/api/')) return route.continue()
     const current = { ...circle, durationCycles: state.duration }
     if (path === '/api/users/me') return route.fulfill({ json: { id: 'member', firstName: 'Test', lastName: 'Member', role: 'MEMBER', status: 'ACTIVE' } })
+    if (path === '/api/rosca/family/join-terms') return route.fulfill({ json: { data: joinTerms } })
     if (path === '/api/rosca/join-eligibility') return route.fulfill({ json: { data: { limit: 3, ongoingMemberships: 1, remaining: 2, canJoin: true } } })
     if (path === '/api/rosca') return route.fulfill({ json: { data: [{ ...current, id: 'discoverable', name: 'December Savings' }] } })
     if (path === '/api/rosca/my-participations') return route.fulfill({ json: { data: [current] } })

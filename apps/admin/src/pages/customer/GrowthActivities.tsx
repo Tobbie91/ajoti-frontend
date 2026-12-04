@@ -380,7 +380,7 @@ export function GrowthActivities() {
             adminBio={(circle as any).description ?? ""}
           />
         )}
-        {activeTab === "Growth & Activities" && approvedMember && circle.status === "ACTIVE" && <ContributionPaymentPreference circleId={id!} />}
+        {activeTab === "Growth & Activities" && approvedMember && circle.status === "ACTIVE" && <ContributionPaymentPreference key={id} circleId={id!} />}
         {personalReadError && <Text role="alert" c="red">Unable to load your contribution history. Payment controls are unavailable until you refresh successfully.</Text>}
         {activeTab === "Growth & Activities" && approvedMember && !personalReadError && (
           <GrowthTab

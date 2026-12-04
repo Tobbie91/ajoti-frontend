@@ -8,8 +8,9 @@ import {
   IconClock,
 } from "@tabler/icons-react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ApiError, getInvitePreview, joinByInvite } from "@/utils/api";
-import type { InvitePreview } from "@/utils/api";
+import { ApiError, getInvitePreview, getUserProfile, joinByInvite } from "@/utils/api";
+import type { ContributionPaymentMethod, InvitePreview } from "@/utils/api";
+import { AutomaticContributionDetails, ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect";
 import { useRoscaJoinEligibility } from "@/hooks/useRoscaJoinEligibility";
 
 type PageState =
@@ -43,6 +44,7 @@ export function InviteAccept() {
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<ContributionPaymentMethod>("MANUAL");
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -53,12 +55,19 @@ export function InviteAccept() {
       return;
     }
     if (!token) return;
-    getInvitePreview(token)
-      .then((data) => {
+    let active = true;
+    setState("loading-preview");
+    setAgreed(false);
+    setErrorMessage("");
+    Promise.all([getInvitePreview(token), getUserProfile()])
+      .then(([data, profile]) => {
+        if (!active) return;
+        setPaymentMethod(profile.defaultContributionPaymentMethod === "AUTOMATIC" ? "AUTOMATIC" : "MANUAL");
         setPreview(data);
         setState("confirm");
       })
       .catch((err) => {
+        if (!active) return;
         setErrorMessage(
           err instanceof Error
             ? err.message
@@ -66,13 +75,14 @@ export function InviteAccept() {
         );
         setState("error");
       });
+    return () => { active = false; };
   }, [token, navigate]);
 
   async function handleAccept() {
     if (!token || !preview || !eligibility?.canJoin || !agreed) return;
     setState("submitting");
     try {
-      await joinByInvite(token, { accepted: true, termsHash: preview.terms.hash });
+      await joinByInvite(token, { accepted: true, termsHash: preview.terms.hash, paymentMethod });
       setState("success");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
@@ -243,11 +253,22 @@ export function InviteAccept() {
               : 'Checking your participation limit…'}
           </Text>
           {eligibilityError && <button type="button" onClick={reload}>Check again</button>}
+          <div className="mt-4 w-full">
+            <Text size="sm" fw={600} mb="xs">Contribution payment method</Text>
+            <ContributionPaymentMethodSelect value={paymentMethod} onChange={(method) => {
+              setPaymentMethod(method);
+              setAgreed(false);
+            }} />
+            {paymentMethod === "AUTOMATIC" && <AutomaticContributionDetails />}
+          </div>
+
           <Checkbox
             mt="md"
             checked={agreed}
             onChange={(event) => setAgreed(event.currentTarget.checked)}
-            label="I have read and accept these group terms and payout rules."
+            label={paymentMethod === "AUTOMATIC"
+              ? "I accept the group terms and payout rules and authorize automatic wallet deductions for this circle."
+              : "I have read and accept these group terms and payout rules."}
           />
           <div className="mt-7 flex w-full gap-3">
             <button

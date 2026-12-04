@@ -7,10 +7,13 @@ import {
 } from "@mantine/core";
 import { IconArrowLeft, IconAlertCircle } from "@tabler/icons-react";
 import { useNavigate, useParams } from "react-router-dom";
+import { AutomaticContributionDetails, ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect";
+import type { ContributionPaymentMethod } from "@/utils/api";
 import { useRoscaJoinEligibility } from "@/hooks/useRoscaJoinEligibility";
 import {
   ApiError,
   getRoscaJoinTerms,
+  getUserProfile,
   getWalletBalance,
   joinRoscaCircle,
   listRoscaCircles,
@@ -27,6 +30,7 @@ export function RequestToJoin() {
   const [requirementsLoaded, setRequirementsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<ContributionPaymentMethod>("MANUAL");
   const [agreementError, setAgreementError] = useState<string | null>(null);
   const [joinTerms, setJoinTerms] = useState<RoscaJoinTerms | null>(null);
   const [availableKobo, setAvailableKobo] = useState(0);
@@ -38,13 +42,18 @@ export function RequestToJoin() {
       setDetailsLoading(false);
       return;
     }
-    Promise.all([listRoscaCircles(), getRoscaJoinTerms(id), getWalletBalance()])
-      .then(([circles, terms, balance]) => {
+    setDetailsLoading(true);
+    setRequirementsLoaded(false);
+    setAgreed(false);
+    setError(null);
+    Promise.all([listRoscaCircles(), getRoscaJoinTerms(id), getWalletBalance(), getUserProfile()])
+      .then(([circles, terms, balance, profile]) => {
         if (!active) return;
         const circle = circles.find((item) => item.id === id);
         if (!circle) throw new Error("Group not found.");
         setIsOrganiser(circle.isRequestingUserAdmin ?? false);
         setJoinTerms(terms);
+        setPaymentMethod(profile.defaultContributionPaymentMethod === "AUTOMATIC" ? "AUTOMATIC" : "MANUAL");
         setAvailableKobo(Number(balance.available ?? balance.total ?? 0));
         setRequirementsLoaded(true);
       })
@@ -95,7 +104,7 @@ export function RequestToJoin() {
     setLoading(true);
     try {
       if (!joinTerms) throw new Error("Current group terms are not available.");
-      await joinRoscaCircle(id!, { accepted: true, termsHash: joinTerms.hash });
+      await joinRoscaCircle(id!, { accepted: true, termsHash: joinTerms.hash, paymentMethod });
       navigate(isOrganiser ? `/rosca/groups/${id}` : `/rosca/${id}/summary`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to join group.";
@@ -206,8 +215,19 @@ export function RequestToJoin() {
             </div>
           )}
 
+          <div className="w-full">
+            <Text size="sm" fw={600} mb="xs">Contribution payment method</Text>
+            <ContributionPaymentMethodSelect value={paymentMethod} onChange={(method) => {
+              setPaymentMethod(method);
+              setAgreed(false);
+            }} />
+            {paymentMethod === "AUTOMATIC" && <AutomaticContributionDetails />}
+          </div>
+
           <Checkbox
-            label="I have read and accept these group terms and payout rules."
+            label={paymentMethod === "AUTOMATIC"
+              ? "I accept the group terms and payout rules and authorize automatic wallet deductions for this circle."
+              : "I have read and accept these group terms and payout rules."}
             checked={agreed}
             onChange={(event) => {
               setAgreed(event.currentTarget.checked);

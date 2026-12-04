@@ -12,7 +12,6 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { RoscaCommitments } from "@/components/RoscaCommitments";
 import { RoscaJoinAction } from "@/components/RoscaJoinAction";
-import { getContributionPaymentPreference, setContributionPaymentPreference, type ContributionPaymentMethod } from "@/utils/api/rosca";
 import {
   getRoscaCircle,
   getRoscaSchedules,
@@ -518,7 +517,7 @@ export function GroupDetails({ previewOnlyOverride = false }: { previewOnlyOverr
             {isCurrentUserAdmin && !isMember && (
               <RoscaJoinAction circleId={id!} label="Join as a member" unavailableReason={circleStatus !== "DRAFT" ? "This group is no longer accepting members." : Number(group.slotsLeft) <= 0 ? "This group is full." : undefined} />
             )}
-            {isMember && circleStatus === 'ACTIVE' && <ContributionPaymentPreference circleId={id!} />}
+            {isMember && circleStatus === 'ACTIVE' && <ContributionPaymentPreference key={id} circleId={id!} />}
             {canRequestExit && (
               <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
                 <Text size="sm" c="dimmed">Leaving a group requires Support review. Your membership and collateral remain unchanged until the request is approved.</Text>

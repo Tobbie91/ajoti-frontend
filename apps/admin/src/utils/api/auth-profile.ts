@@ -6,6 +6,8 @@ import {
   request,
 } from "./client";
 
+import type { ContributionPaymentMethod } from "./rosca";
+
 // ── Auth ────────────────────────────────────────────────────────────────────
 
 export interface RegisterPayload {
@@ -17,6 +19,7 @@ export interface RegisterPayload {
   phone: string;
   password: string;
   trackingCode?: string;
+  defaultContributionPaymentMethod: ContributionPaymentMethod;
 }
 
 export interface RegisterResponse {
@@ -187,6 +190,7 @@ export function submitNok(payload: SubmitNokPayload): Promise<KycStatus> {
 // ── User Profile ────────────────────────────────────────────────────────────
 
 export interface UserProfile {
+  defaultContributionPaymentMethod?: ContributionPaymentMethod;
   id: string;
   firstName: string;
   lastName: string;

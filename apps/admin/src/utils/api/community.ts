@@ -6,7 +6,7 @@ import {
   parseJsonSafely,
   request,
 } from "./client";
-import type { RoscaCircle, RoscaTermsAcceptance } from "./rosca";
+import type { RoscaCircle, RoscaTermsAcceptance, RoscaJoinResponse } from "./rosca";
 
 // ── Circle Invites ─────────────────────────────────────────────────────────────
 
@@ -421,7 +421,7 @@ export function leaveRoscaCircle(
 export function joinRoscaCircle(
   circleId: string,
   acceptance: RoscaTermsAcceptance,
-): Promise<{ message: string }> {
+): Promise<RoscaJoinResponse> {
   return authRequest(`/api/rosca/${circleId}/join`, {
     method: "POST",
     body: JSON.stringify(acceptance),
@@ -442,6 +442,7 @@ export interface CircleContribution {
   amount: string;
   penaltyAmount: string;
   paidAt: string;
+  status?: string;
 }
 
 export async function getCircleContributions(
@@ -453,6 +454,7 @@ export async function getCircleContributions(
     const response = await authRequest<{ data: CircleContribution[] }>(`/api/rosca/${circleId}/contributions?limit=100${offset ? `&offset=${offset}` : ''}`, { method: 'GET' });
     if (!Array.isArray(response.data)) throw new Error('Personal contribution history is unavailable.');
     for (const row of response.data) {
+      if (row?.status && !["SUCCESSFUL", "SETTLED", "COMPLETED"].includes(row.status.toUpperCase())) continue;
       if (!row || typeof row.id !== 'string' || !row.id || !Number.isSafeInteger(row.cycleNumber) || row.cycleNumber < 1
         || typeof row.amount !== 'string' || !/^\d+$/.test(row.amount)
         || typeof row.penaltyAmount !== 'string' || !/^\d+$/.test(row.penaltyAmount)

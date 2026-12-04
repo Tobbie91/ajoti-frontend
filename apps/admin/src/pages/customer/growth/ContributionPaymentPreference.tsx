@@ -1,5 +1,6 @@
+import { AutomaticContributionDetails, ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect"
 import { useEffect, useState } from 'react'
-import { Button, Select, Text } from '@mantine/core'
+import { Button, Text } from '@mantine/core'
 import { getContributionPaymentPreference, setContributionPaymentPreference, type ContributionPaymentMethod } from '@/utils/api/rosca'
 
 export function ContributionPaymentPreference({ circleId }: { circleId: string }) {
@@ -31,21 +32,17 @@ export function ContributionPaymentPreference({ circleId }: { circleId: string }
   return (
     <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
       <Text fw={600} size="sm" mb="xs">Contribution payment method</Text>
-      <Select
-        aria-label="Contribution payment method"
+      <ContributionPaymentMethodSelect
         value={paymentPreference}
         placeholder={loading ? 'Loading saved preference…' : loadError ? 'Unavailable' : 'Select a payment method'}
         disabled={!loaded || paymentPreferenceSaving}
-        onChange={(value) => { if (value === 'AUTOMATIC' || value === 'MANUAL') setPaymentPreference(value) }}
-        data={[
-          { value: 'MANUAL', label: 'Manual: I will pay each contribution' },
-          { value: 'AUTOMATIC', label: 'Automatic: deduct from my Ajoti wallet' },
-        ]}
-        allowDeselect={false}
+        onChange={(value) => {
+          setPaymentPreference(value)
+          setPaymentPreferenceMessage(null)
+        }}
       />
-      <Text size="xs" c="dimmed" mt="xs">
-        Automatic deductions use your Ajoti wallet before the contribution cutoff. Keep sufficient funds available.
-      </Text>
+      <Text size="xs" c="dimmed" mt="xs">This preference applies to this circle only.</Text>
+      {paymentPreference === 'AUTOMATIC' && <AutomaticContributionDetails />}
       {loading && <Text role="status" size="sm" mt="xs">Loading saved preference…</Text>}
       {loadError && <Text role="alert" size="sm" c="red" mt="xs">Unable to load payment preference. <button type="button" className="font-semibold underline" onClick={() => setRetry(value => value + 1)}>Try again</button></Text>}
       <Button mt="sm" disabled={!loaded || !paymentPreference || paymentPreferenceSaving} loading={paymentPreferenceSaving} onClick={async () => {

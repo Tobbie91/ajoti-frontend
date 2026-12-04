@@ -12,7 +12,8 @@ import {
 } from "@mantine/core";
 import { Link, useNavigate } from "react-router-dom";
 import { IconAlertCircle, IconCheck, IconSparkles, IconX } from "@tabler/icons-react";
-import { register } from "@/utils/api";
+import { register, type ContributionPaymentMethod } from "@/utils/api";
+import { ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect";
 import { ApiError } from "@/utils/api";
 import { PhoneInputField } from "@/components";
 import {
@@ -116,6 +117,7 @@ export function Signup() {
   const [gender, setGender] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<ContributionPaymentMethod>("MANUAL");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState<Partial<Record<SignupField, boolean>>>(
@@ -218,6 +220,7 @@ export function Signup() {
         dob: dobString,
         gender: gender!.toUpperCase() as "MALE" | "FEMALE",
         password,
+        defaultContributionPaymentMethod: paymentMethod,
         ...(trackingCode ? { trackingCode } : {}),
       });
       sessionStorage.setItem("verify_email", email.trim());
@@ -530,6 +533,14 @@ export function Signup() {
                   },
                 }}
               />
+
+              <div>
+                <Text size="sm" fw={500} mb={4}>Default ajo contribution payment method</Text>
+                <ContributionPaymentMethodSelect value={paymentMethod} onChange={setPaymentMethod} />
+                <Text size="xs" c="dimmed" mt="xs">
+                  This sets your starting choice for future circles. You authorize automatic deductions separately for each circle.
+                </Text>
+              </div>
 
               <Group justify="space-between" className="text-xs text-[#6B7280]">
                 <Text component="span">Already have an account?</Text>

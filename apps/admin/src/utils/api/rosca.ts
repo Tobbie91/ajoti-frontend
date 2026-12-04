@@ -47,6 +47,12 @@ export interface RoscaJoinTerms {
 export interface RoscaTermsAcceptance {
   accepted: boolean;
   termsHash: string;
+  paymentMethod?: ContributionPaymentMethod;
+}
+
+export interface RoscaJoinResponse {
+  message?: string;
+  data: { paymentMethod: ContributionPaymentMethod };
 }
 
 export async function getRoscaJoinTerms(circleId: string): Promise<RoscaJoinTerms> {
