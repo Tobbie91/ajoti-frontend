@@ -16,7 +16,7 @@ test('an overridden customer completes missing identity and returns to funding',
   })
   await page.route('**/api/kyc/lookup/verify', route => {
     expect(preSaved).toBe(true)
-    expect(route.request().postDataJSON()).toEqual({ nin: '12345678901', bvn: '10987654321' })
+    expect(route.request().postDataJSON()).toEqual({ nin: '12345678901', bvn: '10987654321', consentConfirmed: true })
     verified = true
     return route.fulfill({ json: { monoUrl: null, reference: 'fixture-verified' } })
   })

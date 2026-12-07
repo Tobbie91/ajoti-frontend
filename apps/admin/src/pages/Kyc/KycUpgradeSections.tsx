@@ -79,6 +79,7 @@ export function UpgradeSection({
     documentType !== null && documentNumber.trim().length >= 5;
 
   async function handleStart() {
+    if (!confirmed) return;
     setError(null);
     if (!documentReady) {
       setError("Select an ID type and enter a valid document number.");
@@ -90,6 +91,7 @@ export function UpgradeSection({
       await proveInitiate({
         documentType,
         documentNumber: documentNumber.trim().toUpperCase(),
+        consentConfirmed: confirmed,
       });
       onProvePending();
     } catch (err) {

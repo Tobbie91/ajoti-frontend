@@ -149,6 +149,7 @@ export function OnboardingFlow({
   }
 
   async function handleProveInitiate() {
+    if (!confirmed) return;
     setError(null);
     setInitiating(true);
     setVerifyCooldown(60);
@@ -156,8 +157,7 @@ export function OnboardingFlow({
       const result = await proveInitiate({
         nin: nin.trim(),
         bvn: bvn.trim(),
-        consentConfirmed:
-          provider === "DOJAH" || provider === "SMILE_ID" ? confirmed : undefined,
+        consentConfirmed: confirmed,
       });
       if (result.monoUrl) {
         window.location.assign(result.monoUrl);
