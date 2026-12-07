@@ -49,10 +49,12 @@ import {
     listBankAccounts,
     removeBankAccount,
     setDefaultBankAccount,
+    type ContributionPaymentMethod,
     type KycStatus,
     type SavedBankAccount,
 } from "@/utils/api";
 import { PhoneInputField, AddBankAccountModal } from "@/components";
+import { ProfileContributionPreferences } from "./ProfileContributionPreferences";
 import { isCircleAdmin } from "@/utils/auth-role";
 import { storeCachedCustomerUser } from "@/utils/customer-storage";
 
@@ -141,6 +143,7 @@ export function MyProfile() {
     const roleLabel = admin ? "Admin" : "Member";
     const [editing, setEditing] = useState(false);
     const [profileLoading, setProfileLoading] = useState(true);
+    const [defaultMethod, setDefaultMethod] = useState<ContributionPaymentMethod | null>(null);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [saveSuccess, setSaveSuccess] = useState(false);
@@ -222,6 +225,7 @@ export function MyProfile() {
                 setPhone(profile.phone || "");
                 setDob((profile.dob as string) || "");
                 if (profile.status) setAccountStatus(profile.status);
+                setDefaultMethod(profile.defaultContributionPaymentMethod === "AUTOMATIC" ? "AUTOMATIC" : "MANUAL");
                 storeCachedCustomerUser(profile);
             })
             .catch(() => {})
@@ -646,6 +650,8 @@ export function MyProfile() {
                     {editing && (address || city || state || lga) && <Text fw={400} className="-mt-2 text-[11px] text-[#9CA3AF]">Your residential address can&apos;t be changed here. Contact support to update it.</Text>}
                 </div>
             </div>
+
+            <ProfileContributionPreferences defaultMethod={defaultMethod} profileLoading={profileLoading} />
 
             <div className="mb-5 rounded-2xl border border-[#E5E7EB] bg-white p-6">
                 <Text fw={700} className="mb-4 text-[15px] text-[#0F172A]">Verification Status</Text>
