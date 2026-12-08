@@ -194,7 +194,7 @@ export function RequestToJoin() {
           </Alert>
         )}
         {joinUnavailable && <Alert color="yellow">{joinUnavailable}</Alert>}
-        {alreadyInCircle && !joinUnavailable && <Text size="sm">Each additional slot reserves its own collateral and requires a verified bank account in your name.</Text>}
+        {alreadyInCircle && !joinUnavailable && <Text size="sm">Each additional slot reserves its own collateral. Add a bank account verified in your name before receiving a payout from an additional slot.</Text>}
         <Text size="sm" c="dimmed">
           {eligibilityError ? 'Unable to check your group participation limit.' : eligibility
             ? (eligibility.canJoin || alreadyInCircle) ? `${eligibility.ongoingMemberships} of ${eligibility.limit} ongoing groups, including pending requests.`

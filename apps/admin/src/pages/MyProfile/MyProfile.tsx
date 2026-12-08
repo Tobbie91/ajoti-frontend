@@ -723,7 +723,7 @@ export function MyProfile() {
                 </button>
             </div>
 
-            <div className="mb-6 rounded-2xl border border-[#E5E7EB] bg-white p-6">
+            <div id="bank-accounts" className="mb-6 rounded-2xl border border-[#E5E7EB] bg-white p-6">
                 <div className="mb-4 flex items-center justify-between">
                     <Text fw={600} className="text-[16px] text-[#0F172A]">Bank Accounts</Text>
                     <button onClick={() => setAddBankModalOpen(true)} className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#F0FDF4] px-3 py-1.5 text-[12px] font-medium text-[#02A36E] hover:bg-[#dcfce7]"><IconPlus size={13} /> Add</button>

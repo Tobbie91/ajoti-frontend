@@ -39,7 +39,7 @@ test('the customer confirms all offered positions and each payment method togeth
   await page.goto('/rosca/invite/offer')
   await expect(page.getByText(/₦15,000.00 across 3 slots/)).toBeVisible()
   await expect(page.getByText('Payout position 8')).toBeVisible()
-  const confirm = page.getByRole('button', { name: 'Accept Invite' })
+  const confirm = page.getByRole('button', { name: 'Accept slots' })
   await expect(confirm).toBeDisabled()
   await page.getByRole('textbox', { name: 'Contribution payment method' }).nth(1).click()
   await page.getByRole('option', { name: 'Automatic', exact: true }).click()
@@ -50,5 +50,31 @@ test('the customer confirms all offered positions and each payment method togeth
     token: 'offer', accepted: true, termsHash: joinTerms.hash,
     slotPaymentMethods: ['MANUAL', 'AUTOMATIC', 'MANUAL'],
   })
-  await expect(page.getByText(/3 slot\(s\) accepted/)).toBeVisible()
+  await expect(page.getByText(/You accepted 3 slots in Family Ajo/)).toBeVisible()
+})
+
+test('an additional slot can be accepted before verifying a payout account', async ({ page }) => {
+  await mockRoscaReads(page, { duration: 10 })
+  await page.route('**/api/rosca/my-join-requests', route => route.fulfill({ json: { data: [
+    { circleId: circle.id, membershipId: 'existing-slot', status: 'ACTIVE' },
+  ] } }))
+  await page.route('**/api/rosca/invite-preview/extra-slot', route => route.fulfill({ json: { data: {
+    circle: { ...circle, adminName: 'Circle Admin' },
+    expiresAt: '2027-01-01T00:00:00Z',
+    terms: joinTerms,
+    offeredPositions: [5],
+  } } }))
+  await page.route('**/api/rosca/join-by-invite', route => route.fulfill({ json: { data: {
+    id: 'new-slot', paymentMethod: 'MANUAL',
+  } } }))
+
+  await page.goto('/rosca/invite/extra-slot')
+  await expect(page.getByText('You’ve been offered 1 additional slot')).toBeVisible()
+  await expect(page.getByText('Add a bank account verified in your name before receiving a payout from an additional slot.')).toBeVisible()
+  const consent = page.getByRole('checkbox')
+  const accept = page.getByRole('button', { name: 'Accept slot', exact: true })
+  await consent.check()
+  await accept.click()
+  await expect(page.getByText('Slot accepted', { exact: true })).toBeVisible()
+  await expect(page.getByText(/You accepted 1 additional slot in Family Ajo/)).toBeVisible()
 })

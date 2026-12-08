@@ -46,6 +46,7 @@ export function InviteAccept() {
   const [errorMessage, setErrorMessage] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [alreadyInCircle, setAlreadyInCircle] = useState(false);
+  const [hasActiveSlot, setHasActiveSlot] = useState(false);
   const [offeredMethods, setOfferedMethods] = useState<Record<number, ContributionPaymentMethod>>({});
   const [joinedSlot, setJoinedSlot] = useState<{ id: string; paymentMethod: ContributionPaymentMethod } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<ContributionPaymentMethod>("MANUAL");
@@ -63,6 +64,7 @@ export function InviteAccept() {
     setState("loading-preview");
     setAgreed(false);
     setAlreadyInCircle(false);
+    setHasActiveSlot(false);
     setOfferedMethods({});
     setErrorMessage("");
     Promise.all([getInvitePreview(token), getUserProfile(), getMyJoinRequests().catch(() => [])])
@@ -70,7 +72,9 @@ export function InviteAccept() {
         if (!active) return;
         setPaymentMethod(profile.defaultContributionPaymentMethod === "AUTOMATIC" ? "AUTOMATIC" : "MANUAL");
         setPreview(data);
-        setAlreadyInCircle(requests.some((slot) => slot.circleId === data.terms.snapshot.circle.id && ["ACTIVE", "PENDING"].includes(slot.status)));
+        const circleRequests = requests.filter((slot) => slot.circleId === data.terms.snapshot.circle.id);
+        setAlreadyInCircle(circleRequests.some((slot) => ["ACTIVE", "PENDING"].includes(slot.status)));
+        setHasActiveSlot(circleRequests.some((slot) => slot.status === "ACTIVE"));
         setState("confirm");
       })
       .catch((err) => {
@@ -87,6 +91,8 @@ export function InviteAccept() {
 
   const offeredPositions = preview?.offeredPositions ?? [];
   const isSlotOffer = offeredPositions.length > 0;
+  const slotNoun = offeredPositions.length === 1 ? "slot" : "slots";
+  const offeredSlotLabel = `${offeredPositions.length} ${hasActiveSlot ? "additional " : ""}${slotNoun}`;
   const methods = offeredPositions.map((position) => offeredMethods[position] ?? paymentMethod);
   const collateralPerSlot = kobo(preview?.terms.snapshot.collateral.amountKobo);
   const contributionPerSlot = kobo(preview?.terms.snapshot.circle.contributionAmountKobo);
@@ -162,7 +168,7 @@ export function InviteAccept() {
             fw={700}
             className="mt-6 text-center text-[22px] text-[#0F172A]"
           >
-            You've been invited!
+            {isSlotOffer ? `You’ve been offered ${offeredSlotLabel}` : "You've been invited!"}
           </Text>
           <Text
             fw={400}
@@ -171,7 +177,7 @@ export function InviteAccept() {
             <span className="font-semibold text-[#0F172A]">
               {preview.circle.adminName}
             </span>{" "}
-            invited you to join their savings circle
+            {isSlotOffer ? "has proposed these payout positions for you" : "invited you to join their savings circle"}
           </Text>
 
           {/* Circle detail card */}
@@ -229,7 +235,7 @@ export function InviteAccept() {
             <div className="mt-3 flex flex-col gap-2 text-[13px] text-[#4B5563]">
               <Text>Contribution: {formatNaira(preview.terms.snapshot.circle.contributionAmountKobo)} every {formatFreq(preview.terms.snapshot.circle.frequency)} for {preview.terms.snapshot.circle.durationCycles} cycles.</Text>
               <Text>First contribution deadline: {formatWAT(preview.terms.snapshot.circle.firstContributionDeadline)}. Admin-set cutoff: {preview.terms.snapshot.circle.contributionCutoffTime ?? "not set"}. Payout: {preview.terms.snapshot.circle.payoutTime}.</Text>
-              <Text>Collateral to reserve: {formatNaira(preview.terms.snapshot.collateral.amountKobo)} ({(preview.terms.snapshot.collateral.ratioBps / 100).toFixed(2)}%). {preview.terms.snapshot.collateral.reservation}</Text>
+              <Text>Collateral to reserve: {formatNaira(preview.terms.snapshot.collateral.amountKobo)} ({(preview.terms.snapshot.collateral.ratioBps / 100).toFixed(2)}%). {isSlotOffer ? "Ajoti reserves this amount per slot when you accept the offer." : preview.terms.snapshot.collateral.reservation}</Text>
               <Text>{preview.terms.snapshot.collateral.beforeStart}</Text>
               <Text>Configured post-start exit share: {(preview.terms.snapshot.collateral.postStartExitPenaltyBps / 100).toFixed(2)}%. {preview.terms.snapshot.collateral.afterStart}</Text>
               <Text>{preview.terms.snapshot.collateral.lateFeeShortfall}</Text>
@@ -253,12 +259,15 @@ export function InviteAccept() {
             <ul className="mt-2 flex flex-col gap-1.5">
               {[
                 isSlotOffer
-                  ? `Total collateral to reserve from your wallet: ${collateralPerSlot === null ? "Unavailable" : formatKobo((collateralPerSlot * slotCount).toString())} across ${offeredPositions.length} slots`
+                  ? `Total collateral to reserve from your wallet: ${collateralPerSlot === null ? "Unavailable" : formatKobo((collateralPerSlot * slotCount).toString())} across ${offeredPositions.length} ${slotNoun}`
                   : "A collateral amount will be reserved from your wallet",
                 ...(isSlotOffer ? [
                   `Total contribution per cycle: ${contributionPerSlot === null ? "Unavailable" : formatKobo((contributionPerSlot * slotCount).toString())}`,
                 ] : []),
-                "This invite link is single-use and personal to you",
+                ...(isSlotOffer && (alreadyInCircle || offeredPositions.length > 1) ? [
+                  "Add a bank account verified in your name before receiving a payout from an additional slot.",
+                ] : []),
+                "This link is single-use and personal to you",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2">
                   <span className="mt-0.5 flex-shrink-0 text-[#F59E0B]">•</span>
@@ -322,7 +331,7 @@ export function InviteAccept() {
               className="flex-1 cursor-pointer rounded-xl py-3.5 text-[14px] font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ background: PRIMARY }}
             >
-              Accept Invite
+              {isSlotOffer ? (offeredPositions.length === 1 ? "Accept slot" : "Accept slots") : "Accept Invite"}
             </button>
           </div>
         </div>
@@ -332,7 +341,7 @@ export function InviteAccept() {
         <div className="flex flex-col items-center rounded-2xl border border-[#E5E7EB] bg-white px-8 py-16">
           <Loader color={PRIMARY} size="lg" />
           <Text fw={700} className="mt-6 text-[18px] text-[#0F172A]">
-            Accepting invite…
+            {isSlotOffer ? "Accepting slot offer…" : "Accepting invite…"}
           </Text>
           <Text fw={400} className="mt-1 text-[13px] text-[#6B7280]">
             Reserving your collateral
@@ -349,16 +358,16 @@ export function InviteAccept() {
             fw={700}
             className="mt-6 text-center text-[22px] text-[#0F172A]"
           >
-            You've joined!
+            {isSlotOffer ? (offeredPositions.length === 1 ? "Slot accepted" : "Slots accepted") : "You've joined!"}
           </Text>
           {preview && (
             <Text
               fw={400}
               className="mt-2 text-center text-[14px] text-[#6B7280]"
             >
-              You're now a member of{" "}
+              {isSlotOffer ? `You accepted ${offeredSlotLabel} in ` : "You're now a member of " }
               <span className="font-semibold text-[#0F172A]">
-                {preview.circle.name}{isSlotOffer ? ` · ${offeredPositions.length} slot(s) accepted` : joinedSlot?.paymentMethod ? ` · ${joinedSlot.paymentMethod === "AUTOMATIC" ? "Automatic" : "Manual"} contributions` : ""}
+                {preview.circle.name}{!isSlotOffer && joinedSlot?.paymentMethod ? ` · ${joinedSlot.paymentMethod === "AUTOMATIC" ? "Automatic" : "Manual"} contributions` : ""}
               </span>
               .
             </Text>
@@ -389,14 +398,13 @@ export function InviteAccept() {
             fw={700}
             className="mt-6 text-center text-[22px] text-[#0F172A]"
           >
-            Invite failed
+            {isSlotOffer ? "Slot offer could not be accepted" : "Invite failed"}
           </Text>
           <Text
             fw={400}
             className="mt-2 max-w-[320px] text-center text-[14px] leading-relaxed text-[#6B7280]"
           >
-            {errorMessage ||
-              "This invite may have expired, already been used, or was sent to a different email."}
+            {errorMessage || "This invite may have expired, already been used, or was sent to a different email."}
           </Text>
           <div className="mt-8 flex w-full gap-3">
             <button
