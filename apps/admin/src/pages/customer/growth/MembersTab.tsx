@@ -85,7 +85,7 @@ export function MembersTab({
               : "-";
             return (
               <div
-                key={member.userId}
+                key={member.membershipId ?? member.userId}
                 className="flex items-center gap-3 rounded-xl border border-[#E5E7EB] bg-white px-3 py-3"
               >
                 <Avatar
@@ -99,7 +99,7 @@ export function MembersTab({
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <Text fw={600} truncate className="text-[13.5px] text-[#0F172A]">
-                    {member.name}
+                    {member.name}{member.slotNumber != null ? ` · Slot ${member.slotNumber}` : ""}
                   </Text>
                   <Text className="text-[11.5px] text-[#9CA3AF]">
                     Joined {joinDate}{member.position != null ? ` · #${member.position}` : ""}
@@ -168,7 +168,7 @@ export function MembersTab({
                   : "-";
                 return (
                   <tr
-                    key={member.userId}
+                    key={member.membershipId ?? member.userId}
                     className="border-b border-[#F3F4F6] last:border-b-0"
                   >
                     <td className="px-3 py-3.5 sm:px-5">
@@ -183,7 +183,7 @@ export function MembersTab({
                           {(member.name || "?").charAt(0).toUpperCase()}
                         </Avatar>
                         <Text fw={600} className="text-[13px] text-[#0F172A]">
-                          {member.name}
+                          {member.name}{member.slotNumber != null ? ` · Slot ${member.slotNumber}` : ""}
                         </Text>
                       </div>
                     </td>

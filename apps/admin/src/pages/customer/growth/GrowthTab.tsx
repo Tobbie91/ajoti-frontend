@@ -39,6 +39,9 @@ export function GrowthTab({
   setContributions,
   contributionAmountKobo,
   circleId,
+  membershipId,
+  slotNumber,
+  paymentAllowed = true,
   circleStatus,
   currentCycleNumber,
   onContributionPaid,
@@ -56,6 +59,9 @@ export function GrowthTab({
   ) => void;
   contributionAmountKobo: string | number;
   circleId: string;
+  membershipId?: string;
+  slotNumber?: number;
+  paymentAllowed?: boolean;
   circleStatus: string;
   currentCycleNumber: number;
   onContributionPaid: () => void;
@@ -75,7 +81,7 @@ export function GrowthTab({
   const alreadyContributed = remaining === 0n;
   const isEarlyPayment = nextCycleNumber != null && nextCycleNumber > currentCycleNumber;
   const canContribute =
-    isActive && remaining != null && nextCycleNumber != null && !alreadyContributed;
+    paymentAllowed && isActive && remaining != null && nextCycleNumber != null && !alreadyContributed;
   const deadlineFormatted = nextDeadline
     ? new Date(nextDeadline).toLocaleString("en-NG", {
         timeZone: "Africa/Lagos",
@@ -110,6 +116,8 @@ export function GrowthTab({
         opened={modalOpen}
         onClose={() => setModalOpen(false)}
         circleId={circleId}
+        membershipId={membershipId}
+        slotNumber={slotNumber}
         currentCycleNumber={currentCycleNumber}
         nextCycleNumber={nextCycleNumber}
         contributionAmountKobo={remainingAmountKobo}

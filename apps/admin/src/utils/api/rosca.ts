@@ -52,7 +52,7 @@ export interface RoscaTermsAcceptance {
 
 export interface RoscaJoinResponse {
   message?: string;
-  data: { paymentMethod: ContributionPaymentMethod };
+  data: { id: string; paymentMethod: ContributionPaymentMethod };
 }
 
 export async function getRoscaJoinTerms(circleId: string): Promise<RoscaJoinTerms> {
@@ -65,7 +65,17 @@ export async function getRoscaJoinTerms(circleId: string): Promise<RoscaJoinTerm
 
 // ── ROSCA (admin) ───────────────────────────────────────────────────────────
 
+export interface RoscaMembershipSlot {
+  membershipId: string;
+  slotNumber: number;
+  status: string;
+  payoutPosition: number | null;
+  autoContribute?: boolean;
+}
+
 export interface RoscaCircle {
+  maxSlotsPerUser?: number;
+  userMemberships?: RoscaMembershipSlot[];
   id: string;
   name: string;
   description: string;
@@ -144,6 +154,8 @@ export interface MyJoinRequest {
   requestedAt?: string;
   collateralReserved?: string;
   originalCollateralKobo?: string;
+  slotNumber?: number;
+  payoutPosition?: number | null;
   circle?: {
     id?: string;
     name?: string;
@@ -152,6 +164,7 @@ export interface MyJoinRequest {
     status?: string;
     filledSlots?: number;
     maxSlots?: number;
+    maxSlotsPerUser?: number;
     frequency?: string;
     contributionAmount?: number | string;
     initialContributionDeadline?: string | null;
@@ -317,6 +330,7 @@ export interface CreateRoscaPayload {
   frequency: "MONTHLY" | "WEEKLY" | "BI_WEEKLY";
   durationCycles: number;
   maxSlots: number;
+  maxSlotsPerUser?: number;
   payoutLogic: string;
   contributionCutoffTime?: string;
   visibility: string;
@@ -340,6 +354,7 @@ export interface UpdateRoscaPayload {
   description?: string;
   contributionAmount?: string;
   maxSlots?: number;
+  maxSlotsPerUser?: number;
   frequency?: "MONTHLY" | "WEEKLY" | "BI_WEEKLY";
   visibility?: string;
   initialContributionDeadline?: string;
@@ -430,6 +445,7 @@ export async function getJoinRequests(): Promise<CirclePendingRequests[]> {
 }
 
 export interface JoinRequesterDossier {
+  slotNumber?: number;
   userId: string;
   membershipId: string;
   name: string;
@@ -450,28 +466,30 @@ export async function getCircleJoinRequests(
     : ((res as { data?: JoinRequesterDossier[] }).data ?? []);
 }
 
-// PATCH /api/admin/rosca/{circleId}/members/{userId}/approve - approve a member
+// Approve one membership slot.
 export function approveMember(
   circleId: string,
-  userId: string,
+  membershipId: string,
 ): Promise<{ message: string }> {
-  return authRequest(`/api/admin/rosca/${circleId}/members/${userId}/approve`, {
+  return authRequest(`/api/admin/rosca/${circleId}/slots/${encodeURIComponent(membershipId)}/approve`, {
     method: "PATCH",
   });
 }
 
-// PATCH /api/admin/rosca/{circleId}/members/{userId}/reject - reject a member
+// Reject one membership slot.
 export function rejectMember(
   circleId: string,
-  userId: string,
+  membershipId: string,
 ): Promise<{ message: string }> {
-  return authRequest(`/api/admin/rosca/${circleId}/members/${userId}/reject`, {
+  return authRequest(`/api/admin/rosca/${circleId}/slots/${encodeURIComponent(membershipId)}/reject`, {
     method: "PATCH",
   });
 }
 
 // GET /api/admin/rosca/{circleId}/payout-config - get current payout config
 export interface PayoutAssignment {
+  membershipId?: string;
+  slotNumber?: number;
   userId: string;
   name: string;
   position: number | null;
@@ -496,7 +514,7 @@ export function updatePayoutConfig(
   circleId: string,
   config: {
     payoutLogic?: string;
-    assignments: { userId: string; position: number }[];
+    assignments: { userId: string; membershipId?: string; position: number }[];
   },
 ): Promise<{ message: string }> {
   return authRequest(`/api/admin/rosca/${circleId}/payout-config`, {
@@ -506,6 +524,7 @@ export function updatePayoutConfig(
 }
 
 export interface RoscaSchedule {
+  recipientMembershipId?: string | null;
   id?: string;
   cycleNumber?: number;
   contributionDeadline?: string;
@@ -528,9 +547,9 @@ export function getRoscaSchedules(circleId: string): Promise<RoscaSchedule[]> {
 // ── Per-group contribution payment preference ────────────────────────────────
 export type ContributionPaymentMethod = "MANUAL" | "AUTOMATIC";
 
-export async function getContributionPaymentPreference(circleId: string): Promise<ContributionPaymentMethod> {
+export async function getContributionPaymentPreference(circleId: string, membershipId?: string): Promise<ContributionPaymentMethod> {
   const response = await authRequest<{ data?: { paymentMethod?: unknown }; paymentMethod?: unknown }>(
-    `/api/rosca/${circleId}/contributions/payment-preference`,
+    `/api/rosca/${circleId}/contributions/payment-preference${membershipId ? `?membershipId=${encodeURIComponent(membershipId)}` : ""}`,
     { method: "GET" },
   );
   const method = response.data?.paymentMethod ?? response.paymentMethod;
@@ -541,10 +560,11 @@ export async function getContributionPaymentPreference(circleId: string): Promis
 export async function setContributionPaymentPreference(
   circleId: string,
   paymentMethod: ContributionPaymentMethod,
+  membershipId?: string,
 ): Promise<ContributionPaymentMethod> {
   const response = await authRequest<{ data?: { paymentMethod?: unknown }; paymentMethod?: unknown }>(
     `/api/rosca/${circleId}/contributions/payment-preference`,
-    { method: "PATCH", body: JSON.stringify({ paymentMethod }) },
+    { method: "PATCH", body: JSON.stringify({ paymentMethod, membershipId }) },
   );
   const method = response.data?.paymentMethod ?? response.paymentMethod;
   if (method !== "MANUAL" && method !== "AUTOMATIC") throw new Error("The server returned an invalid payment preference.");
@@ -724,12 +744,13 @@ export type ContributionPaymentResult =
 export async function makeContribution(
   circleId: string,
   cycleNumber: number,
+  membershipId?: string,
 ): Promise<ContributionPaymentResult> {
   const res = await authRequest<
     { data?: ContributionPaymentResult } | ContributionPaymentResult
   >(`/api/rosca/${circleId}/contributions`, {
     method: "POST",
-    body: JSON.stringify({ cycleNumber }),
+    body: JSON.stringify({ cycleNumber, membershipId }),
   });
   return ("data" in res && res.data ? res.data : res) as ContributionPaymentResult;
 }

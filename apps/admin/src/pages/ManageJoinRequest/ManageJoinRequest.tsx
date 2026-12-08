@@ -90,8 +90,8 @@ export function ManageJoinRequest() {
       .finally(() => setMembersLoading(false))
   }, [activeCircle])
 
-  function removeFromList(userId: string) {
-    setMembers((prev) => prev.filter((m) => m.userId !== userId))
+  function removeFromList(membershipId: string) {
+    setMembers((prev) => prev.filter((m) => m.membershipId !== membershipId))
     setCircles((prev) => prev.map((c) =>
       c.circleId === activeCircle?.circleId
         ? { ...c, pendingCount: Math.max(0, c.pendingCount - 1) }
@@ -108,7 +108,7 @@ export function ManageJoinRequest() {
     setAcceptModal(true)
   }
   function closeAccept() {
-    if (acceptStep === 'success' && selectedMember) removeFromList(selectedMember.userId)
+    if (acceptStep === 'success' && selectedMember) removeFromList(selectedMember.membershipId)
     setAcceptModal(false)
     setSelectedMember(null)
   }
@@ -116,7 +116,7 @@ export function ManageJoinRequest() {
     if (!selectedMember || !activeCircle) return
     setAcceptStep('loading')
     try {
-      await approveMember(activeCircle.circleId, selectedMember.userId)
+      await approveMember(activeCircle.circleId, selectedMember.membershipId)
       setAcceptStep('success')
     } catch (err) {
       setAcceptError(err instanceof Error ? err.message : 'Failed to accept')
@@ -133,7 +133,7 @@ export function ManageJoinRequest() {
     setRejectModal(true)
   }
   function closeReject() {
-    if (rejectStep === 'success' && selectedMember) removeFromList(selectedMember.userId)
+    if (rejectStep === 'success' && selectedMember) removeFromList(selectedMember.membershipId)
     setRejectModal(false)
     setSelectedMember(null)
   }
@@ -141,7 +141,7 @@ export function ManageJoinRequest() {
     if (!selectedMember || !activeCircle) return
     setRejectStep('loading')
     try {
-      await rejectMember(activeCircle.circleId, selectedMember.userId)
+      await rejectMember(activeCircle.circleId, selectedMember.membershipId)
       setRejectStep('success')
     } catch (err) {
       setRejectError(err instanceof Error ? err.message : 'Failed to reject')
@@ -239,7 +239,7 @@ export function ManageJoinRequest() {
           ) : (
             <Stack gap="md">
               {filtered.map((member) => (
-                <Paper key={member.userId} p="lg" radius="md" style={{ border: '1px solid #e9ecef' }}>
+                <Paper key={member.membershipId} p="lg" radius="md" style={{ border: '1px solid #e9ecef' }}>
                   <Group align="flex-start" justify="space-between" wrap="nowrap">
                     <Group align="flex-start" gap="md" wrap="nowrap" style={{ flex: 1 }}>
                       <Avatar size={48} radius="xl" color="gray" fw={700}>
@@ -247,7 +247,7 @@ export function ManageJoinRequest() {
                       </Avatar>
                       <Box style={{ flex: 1 }}>
                         <Group gap="sm" mb={6}>
-                          <Text fz="sm" fw={700}>{member.name}</Text>
+                          <Text fz="sm" fw={700}>{member.name} · {member.slotNumber != null ? `Slot ${member.slotNumber}` : `Slot ref ${member.membershipId.slice(-8)}`}</Text>
                           <Text fz="xs" c="dimmed">Requested {timeAgo(member.requestedAt)}</Text>
                         </Group>
 
@@ -351,7 +351,7 @@ export function ManageJoinRequest() {
               <Group gap="md" align="center">
                 <Avatar size={44} radius="xl" color="gray">{selectedMember.name.charAt(0)}</Avatar>
                 <Box>
-                  <Text fz="sm" fw={600}>{selectedMember.name}</Text>
+                  <Text fz="sm" fw={600}>{selectedMember.name} · {selectedMember.slotNumber != null ? `Slot ${selectedMember.slotNumber}` : `Slot ref ${selectedMember.membershipId.slice(-8)}`}</Text>
                   <Text fz="xs" c="dimmed">Group: {activeCircle?.name}</Text>
                 </Box>
               </Group>
@@ -431,7 +431,7 @@ export function ManageJoinRequest() {
               <Group gap="md" align="center">
                 <Avatar size={44} radius="xl" color="gray">{selectedMember.name.charAt(0)}</Avatar>
                 <Box>
-                  <Text fz="sm" fw={600}>{selectedMember.name}</Text>
+                  <Text fz="sm" fw={600}>{selectedMember.name} · {selectedMember.slotNumber != null ? `Slot ${selectedMember.slotNumber}` : `Slot ref ${selectedMember.membershipId.slice(-8)}`}</Text>
                   <Text fz="xs" c="dimmed">Group: {activeCircle?.name}</Text>
                 </Box>
               </Group>

@@ -6,6 +6,7 @@ test('the organiser can review collateral and join as the fifth member without a
   const user = { id: 'member', role: 'CIRCLE_ADMIN', status: 'ACTIVE', firstName: 'Test', lastName: 'Owner' }
   await page.addInitScript(user => localStorage.setItem('user', JSON.stringify(user)), user)
   await page.route('**/api/users/me', route => route.fulfill({ json: user }))
+  await page.route('**/api/rosca/my-join-requests', route => route.fulfill({ json: { data: [] } }))
   let joined = false
   let joinRequests = 0
   const ownGroup = () => ({ ...circle, status: 'DRAFT', filledSlots: joined ? 5 : 4, maxSlots: 5, durationCycles: 5,
@@ -36,8 +37,9 @@ test('the organiser can review collateral and join as the fifth member without a
 
 test('customers at the limit cannot submit direct joins or accept invitations', async ({ page }) => {
   await mockRoscaReads(page, { duration: 5 })
+  await page.route('**/api/rosca/my-join-requests', route => route.fulfill({ json: { data: [] } }))
   await page.route('**/api/rosca/join-eligibility', route => route.fulfill({ json: { data: { limit: 3, ongoingMemberships: 3, remaining: 0, canJoin: false } } }))
-  await page.route('**/api/rosca', route => route.fulfill({ json: { data: [{ ...circle, status: 'DRAFT' }] } }))
+  await page.route('**/api/rosca', route => route.fulfill({ json: { data: [{ ...circle, status: 'DRAFT', userMembershipStatus: undefined, members: [] }] } }))
   await page.goto('/rosca/family/join')
   await expect(page.getByText(/You can join up to 3 ongoing/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Request to Join', exact: true })).toBeDisabled()

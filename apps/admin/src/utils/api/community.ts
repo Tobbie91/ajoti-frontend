@@ -437,6 +437,8 @@ export async function getRoscaCircle(circleId: string): Promise<RoscaCircle> {
 }
 
 export interface CircleContribution {
+  membershipId?: string;
+  slotNumber?: number;
   id: string;
   cycleNumber: number;
   amount: string;
@@ -447,13 +449,17 @@ export interface CircleContribution {
 
 export async function getCircleContributions(
   circleId: string,
+  membershipId?: string,
 ): Promise<CircleContribution[]> {
   const rows: CircleContribution[] = [];
   const seen = new Set<string>();
   for (let offset = 0; offset < 100000; offset += 100) {
-    const response = await authRequest<{ data: CircleContribution[] }>(`/api/rosca/${circleId}/contributions?limit=100${offset ? `&offset=${offset}` : ''}`, { method: 'GET' });
+    const response = await authRequest<{ data: CircleContribution[] }>(`/api/rosca/${circleId}/contributions?limit=100${offset ? `&offset=${offset}` : ''}${membershipId ? `&membershipId=${encodeURIComponent(membershipId)}` : ''}`, { method: 'GET' });
     if (!Array.isArray(response.data)) throw new Error('Personal contribution history is unavailable.');
     for (const row of response.data) {
+      if (membershipId && row?.membershipId && row.membershipId !== membershipId) {
+        throw new Error('Contribution history contains a receipt for another slot.');
+      }
       if (row?.status && !["SUCCESSFUL", "SETTLED", "COMPLETED"].includes(row.status.toUpperCase())) continue;
       if (!row || typeof row.id !== 'string' || !row.id || !Number.isSafeInteger(row.cycleNumber) || row.cycleNumber < 1
         || typeof row.amount !== 'string' || !/^\d+$/.test(row.amount)

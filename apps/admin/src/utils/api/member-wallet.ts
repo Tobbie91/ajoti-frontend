@@ -225,6 +225,8 @@ export async function messageAdmin(
 // ── Peer Reviews ──────────────────────────────────────────────────────────────
 
 export interface CircleMember {
+  membershipId?: string;
+  slotNumber?: number;
   userId: string;
   name: string;
   firstName?: string;

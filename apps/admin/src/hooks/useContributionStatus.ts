@@ -5,11 +5,14 @@ import {
   getCircleContributions,
   type Debt,
   type RoscaCircle,
+  type RoscaMembershipSlot,
 } from "@/utils/api";
+import { approvedCircleSlots } from "@/utils/rosca-slots";
 import { kobo } from "@/utils/kobo";
 
 export interface PersonalContribution {
   circleId: string;
+  membershipId?: string;
   name: string;
   cycle: number;
   cycles: number;
@@ -87,11 +90,21 @@ export function useContributionStatus(
           .map((c) => [c.id, c]),
       ).values(),
     ];
+    let userId = "";
+    try {
+      const user = JSON.parse(localStorage.getItem("user") ?? "{}");
+      userId = user.id ?? user._id ?? "";
+    } catch { /* Use the authenticated membership response if available. */ }
     Promise.all(
-      unique.map(async (circle) => {
+      unique.flatMap<{ circle: RoscaCircle; slot?: RoscaMembershipSlot }>((circle) => {
+        const slots = approvedCircleSlots(circle, userId);
+        if (slots.length) return slots.filter(slot => slot.status === "ACTIVE").map(slot => ({ circle, slot }));
+        return [{ circle, slot: undefined }];
+      }).map(async ({ circle, slot }) => {
+        if (!slot && (circle.maxSlotsPerUser ?? 1) > 1) throw new Error("Participation slots unavailable");
         const [schedules, receipts] = await Promise.all([
           getRoscaSchedules(circle.id),
-          getCircleContributions(circle.id),
+          getCircleContributions(circle.id, slot?.membershipId),
         ]);
         if (!Array.isArray(schedules)) throw new Error("Schedule unavailable");
         const pending = schedules.filter((s) =>
@@ -130,19 +143,20 @@ export function useContributionStatus(
           .reduce((total, r) => total + BigInt(r.amount), 0n);
         return {
           circleId: circle.id,
-          name: circle.name,
+          membershipId: slot?.membershipId,
+          name: slot ? `${circle.name} · Slot ${slot.slotNumber}` : circle.name,
           cycle,
           cycles: circle.durationCycles,
           deadline: schedule.contributionDeadline,
           remaining: paid >= expected ? 0n : expected - paid,
-        };
+        } satisfies PersonalContribution;
       }),
     )
       .then((rows) => {
         if (active)
           setPayments({
             rows: rows
-              .filter((r): r is PersonalContribution => r !== null)
+              .filter((r) => r !== null)
               .sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline)),
             error: false,
           });

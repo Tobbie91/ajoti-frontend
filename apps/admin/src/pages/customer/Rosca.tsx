@@ -15,6 +15,7 @@ import {
   IconHeadset,
 } from "@tabler/icons-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { approvedCircleSlots } from "@/utils/rosca-slots";
 import { isCircleAdmin } from "@/utils/auth-role";
 import {
   listRoscaCircles,
@@ -50,6 +51,10 @@ interface RoscaGroup {
 
 interface JoinedGroup {
   id: string;
+  membershipId?: string;
+  slotNumber?: number;
+  membershipStatus?: string;
+  payoutPosition?: number | null;
   name: string;
   completionRate: number;
   completedCycles: number;
@@ -116,7 +121,7 @@ interface JoinedGroupCardProps {
 function JoinedGroupCard({ group, onView, onPay, onChat, onSupport }: JoinedGroupCardProps) {
   const tone = cardToneFor(group.circleStatus);
   const t = CARD_TONE[tone];
-  const canPay = tone === "active" && !group.progressUnavailable && group.nextContributionCycle != null;
+  const canPay = group.membershipStatus !== "COMPLETED" && tone === "active" && !group.progressUnavailable && group.nextContributionCycle != null;
   const paidForNow = tone === "active" && !group.progressUnavailable && group.nextContributionCycle == null && kobo(group.currentCycleOutstandingKobo) === 0n;
   const canExit = ["DRAFT", "ACTIVE"].includes(group.circleStatus);
   const pct = Math.max(0, Math.min(100, group.totalCycles > 0 ? Math.round((group.completedCycles / group.totalCycles) * 100) : 0));
@@ -164,7 +169,8 @@ function JoinedGroupCard({ group, onView, onPay, onChat, onSupport }: JoinedGrou
             {group.name}
           </Text>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#64748B]">
-            <span>{group.memberCount || "—"} members</span>
+            {group.slotNumber != null && <span>Slot {group.slotNumber} · {group.membershipStatus} · Payout position {group.payoutPosition ?? "Unassigned"}</span>}
+            <span>{group.memberCount || "—"} slots filled</span>
             <span className="inline-block h-1 w-1 rounded-full bg-[#CBD5E1]" />
             <span>{group.frequency ? group.frequency.toLowerCase() : "—"}</span>
             {(kobo(group.contributionAmountKobo) ?? 0n) > 0n && (
@@ -333,6 +339,7 @@ export function Rosca() {
   const [groups, setGroups] = useState<RoscaGroup[]>([]);
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
   const [joinedGroups, setJoinedGroups] = useState<JoinedGroup[]>([]);
+  const [pendingSlots, setPendingSlots] = useState<MyJoinRequest[]>([]);
   const [joinedLoading, setJoinedLoading] = useState(true);
   const [joinedReadError, setJoinedReadError] = useState(false);
   const [membershipReadError, setMembershipReadError] = useState(false);
@@ -417,6 +424,10 @@ export function Rosca() {
       const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
       return {
         id: r.circleId,
+        membershipId: r.membershipId,
+        slotNumber: r.slotNumber,
+        membershipStatus: r.status,
+        payoutPosition: r.payoutPosition,
         name: circle.name ?? `Circle ${r.circleId.slice(0, 6)}`,
         completionRate,
         completedCycles: completed,
@@ -475,6 +486,7 @@ export function Rosca() {
         setJoinedReadError(joinRes.status === "rejected" || partRes.status === "rejected");
         const joinRequests = joinRes.status === "fulfilled" ? joinRes.value : [];
         const participations = partRes.status === "fulfilled" ? partRes.value : [];
+        setPendingSlots(joinRequests.filter((slot) => slot.status === "PENDING"));
 
         const approvedRequests = joinRequests.filter((r) =>
           ["ACTIVE", "STARTED", "COMPLETED"].includes((r.status ?? "").toUpperCase()),
@@ -482,15 +494,27 @@ export function Rosca() {
 
         const seenIds = new Set<string>();
         const merged: JoinedGroup[] = [];
+        let userId = "";
+        try {
+          const user = JSON.parse(localStorage.getItem("user") ?? "{}");
+          userId = user.id ?? user._id ?? "";
+        } catch { /* Membership IDs from the server remain usable. */ }
+        const legacyCircles = new Set<string>();
         for (const c of participations) {
-          if (!seenIds.has(c.id)) {
-            seenIds.add(c.id);
+          const slots = approvedCircleSlots(c, userId);
+          if (!slots.length && (c.maxSlotsPerUser ?? 1) === 1 && !legacyCircles.has(c.id)) {
+            legacyCircles.add(c.id);
             merged.push(mapParticipation(c));
+          }
+          for (const slot of slots) {
+            if (seenIds.has(slot.membershipId)) continue;
+            seenIds.add(slot.membershipId);
+            merged.push({ ...mapParticipation(c), ...slot, membershipStatus: slot.status });
           }
         }
         for (const r of approvedRequests) {
-          if (!seenIds.has(r.circleId)) {
-            seenIds.add(r.circleId);
+          if (!legacyCircles.has(r.circleId) && !seenIds.has(r.membershipId)) {
+            seenIds.add(r.membershipId);
             merged.push(mapJoinRequest(r));
           }
         }
@@ -498,7 +522,7 @@ export function Rosca() {
           try {
             const [schedules, contributions] = await Promise.all([
               getRoscaSchedules(group.id),
-              getCircleContributions(group.id),
+              getCircleContributions(group.id, group.membershipId),
             ]);
             if (schedules.length === 0) {
               return { ...group, progressUnavailable: ["ACTIVE", "STARTED", "COMPLETED"].includes(group.circleStatus.toUpperCase()) };
@@ -547,6 +571,7 @@ export function Rosca() {
       })
       .catch(() => {
         setJoinedGroups([]);
+        setPendingSlots([]);
         setJoinedReadError(true);
       })
       .finally(() => setJoinedLoading(false));
@@ -565,7 +590,8 @@ export function Rosca() {
   });
 
   const displayed = showAll ? filtered : filtered.slice(0, 6);
-  const hasJoined = joinedGroups.length > 0;
+  const joinedCircleCount = new Set(joinedGroups.map((group) => group.id)).size;
+  const hasJoined = joinedCircleCount > 0;
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6">
@@ -653,7 +679,7 @@ export function Rosca() {
                         }`}
                         style={{ height: 18, minWidth: 20 }}
                       >
-                        {joinedGroups.length}
+                        {joinedCircleCount}
                       </span>
                     )}
                   </button>
@@ -673,7 +699,7 @@ export function Rosca() {
                   : "border border-[#E5E7EB] bg-white text-[#374151]"
               }`}
             >
-              Joined{hasJoined ? ` (${joinedGroups.length})` : ""}
+              Joined{hasJoined ? ` (${joinedCircleCount})` : ""}
             </button>
             <Select
               aria-label="Discover ajo groups"
@@ -704,6 +730,19 @@ export function Rosca() {
             />
           </div>
         </div>
+
+        {activeTab === "Joined" && !joinedLoading && pendingSlots.length > 0 && (
+          <section aria-label="Pending slot requests" className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+            <Text fw={600}>Pending slot requests</Text>
+            {pendingSlots.map((slot) => (
+              <div key={slot.membershipId} className="mt-2 flex flex-wrap items-center gap-3">
+                <Text size="sm">{slot.circle?.name ?? "Ajo circle"} · {slot.slotNumber != null ? `Slot ${slot.slotNumber}` : `Slot ref ${slot.membershipId.slice(-8)}`} · Pending approval</Text>
+                {slot.circle?.status === "DRAFT" && (slot.circle.maxSlotsPerUser ?? 1) > 1 && pendingSlots.filter(item => item.circleId === slot.circleId).length + joinedGroups.filter(item => item.id === slot.circleId && item.membershipStatus === "ACTIVE").length < (slot.circle.maxSlotsPerUser ?? 1) &&
+                  <button type="button" className="text-sm font-semibold text-[#0B6B55]" onClick={() => navigate(`/rosca/${slot.circleId}/join?addSlot=1`)}>Request another slot</button>}
+              </div>
+            ))}
+          </section>
+        )}
 
         {/* ─── JOINED TAB CONTENT ─────────────────────────────────────────── */}
         {activeTab === "Joined" ? (
@@ -741,9 +780,9 @@ export function Rosca() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {joinedGroups.filter(group => joinedStatus === 'all' || group.circleStatus.toLowerCase() === joinedStatus).map((group) => (
                   <JoinedGroupCard
-                    key={group.id}
+                    key={group.membershipId ?? group.id}
                     group={group}
-                    onView={() => navigate(`/rosca/${group.id}`)}
+                    onView={() => navigate(`/rosca/${group.id}${group.membershipId ? `?membershipId=${encodeURIComponent(group.membershipId)}` : ""}`)}
                     onPay={() => setPayPlan(group)}
                     onChat={() => navigate(`/messages?circleId=${encodeURIComponent(group.id)}`)}
                     onSupport={() => navigate(`/support?category=ROSCA&subject=${encodeURIComponent(`Group exit request: ${group.name}`)}&body=${encodeURIComponent(`Group ID: ${group.id}\nReason for requesting to leave: `)}`)}
@@ -977,6 +1016,8 @@ export function Rosca() {
         opened={payPlan !== null}
         onClose={() => setPayPlan(null)}
         circleId={payPlan?.id ?? ""}
+        membershipId={payPlan?.membershipId}
+        slotNumber={payPlan?.slotNumber}
         currentCycleNumber={payPlan?.currentCycle}
         nextCycleNumber={payPlan?.nextContributionCycle}
         contributionAmountKobo={payPlan?.nextContributionAmountKobo ?? payPlan?.contributionAmountKobo ?? "0"}

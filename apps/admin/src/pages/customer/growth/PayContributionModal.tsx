@@ -13,6 +13,8 @@ export interface PayContributionModalProps {
   opened: boolean;
   onClose: () => void;
   circleId: string;
+  membershipId?: string;
+  slotNumber?: number;
   currentCycleNumber?: number;
   nextCycleNumber?: number;
   contributionAmountKobo: string | number;
@@ -29,6 +31,8 @@ export function PayContributionModal({
   opened,
   onClose,
   circleId,
+  membershipId,
+  slotNumber,
   currentCycleNumber,
   nextCycleNumber,
   contributionAmountKobo,
@@ -88,7 +92,7 @@ export function PayContributionModal({
     setSubmittedCycleNumber(cycleBeingPaid);
     setStep("submitting");
     try {
-      const contribution = await makeContribution(circleId, cycleBeingPaid);
+      const contribution = await makeContribution(circleId, cycleBeingPaid, membershipId);
       const status = String(contribution.status ?? "").toUpperCase();
       const recovery = contribution.debtRecovery;
       setDebtRecovery(recovery ?? null);
@@ -112,7 +116,8 @@ export function PayContributionModal({
         return;
       }
       const paid = kobo(contribution.amount);
-      if (!("id" in contribution) || paid === null || paid <= 0n || contribution.cycleNumber !== cycleBeingPaid) {
+      if (!("id" in contribution) || paid === null || paid <= 0n || contribution.cycleNumber !== cycleBeingPaid
+        || (membershipId && contribution.membershipId && contribution.membershipId !== membershipId)) {
         throw new Error("Check your payment history before trying again.");
       }
       const remaining = paid < amountKobo ? amountKobo - paid : 0n;
@@ -138,6 +143,7 @@ export function PayContributionModal({
       centered
       radius="md"
     >
+      {slotNumber != null && <Text size="sm" mb="sm">Slot {slotNumber}</Text>}
       {debtRecovery && <Text role="status" size="sm" mb="sm">Debt repaid: {formatKobo(debtRecovery.repaidAmount)}. Remaining debt: {formatKobo(debtRecovery.remainingDebt)}.</Text>}
       {step === "debt" ? (
         <div className="flex flex-col gap-4 py-4">

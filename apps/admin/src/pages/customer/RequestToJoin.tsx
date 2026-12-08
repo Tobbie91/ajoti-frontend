@@ -6,12 +6,15 @@ import {
   Alert,
 } from "@mantine/core";
 import { IconArrowLeft, IconAlertCircle } from "@tabler/icons-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AutomaticContributionDetails, ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect";
 import type { ContributionPaymentMethod } from "@/utils/api";
+import { ownCircleSlots } from "@/utils/rosca-slots";
 import { useRoscaJoinEligibility } from "@/hooks/useRoscaJoinEligibility";
 import {
   ApiError,
+  getMyJoinRequests,
+  getRoscaCircle,
   getRoscaJoinTerms,
   getUserProfile,
   getWalletBalance,
@@ -23,6 +26,10 @@ import type { RoscaJoinTerms } from "@/utils/api";
 export function RequestToJoin() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const addSlot = params.get("addSlot") === "1";
+  const [alreadyInCircle, setAlreadyInCircle] = useState(false);
+  const [joinUnavailable, setJoinUnavailable] = useState<string | null>(null);
   const { eligibility, error: eligibilityError, reload: reloadEligibility } = useRoscaJoinEligibility();
   const [isOrganiser, setIsOrganiser] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -46,11 +53,23 @@ export function RequestToJoin() {
     setRequirementsLoaded(false);
     setAgreed(false);
     setError(null);
-    Promise.all([listRoscaCircles(), getRoscaJoinTerms(id), getWalletBalance(), getUserProfile()])
-      .then(([circles, terms, balance, profile]) => {
+    setJoinUnavailable(null);
+    setAlreadyInCircle(false);
+    const circleRead = addSlot ? getRoscaCircle(id) : listRoscaCircles().then((circles) =>
+      circles.find((item) => item.id === id) ?? getRoscaCircle(id));
+    Promise.all([circleRead, getRoscaJoinTerms(id), getWalletBalance(), getUserProfile(), getMyJoinRequests()])
+      .then(([circle, terms, balance, profile, requests]) => {
         if (!active) return;
-        const circle = circles.find((item) => item.id === id);
-        if (!circle) throw new Error("Group not found.");
+        const own = ownCircleSlots(circle, profile.id);
+        const liveIds = new Set([
+          ...own.filter(slot => ["ACTIVE", "PENDING"].includes(slot.status)).map(slot => slot.membershipId),
+          ...requests.filter(slot => slot.circleId === id && ["ACTIVE", "PENDING"].includes(slot.status)).map(slot => slot.membershipId),
+        ]);
+        const liveCount = liveIds.size || Number(circle.userMembershipStatus === "ACTIVE");
+        setAlreadyInCircle(liveCount > 0);
+        if (circle.status !== "DRAFT") setJoinUnavailable("This circle has started or is closed.");
+        else if (circle.filledSlots >= circle.maxSlots) setJoinUnavailable("This circle is full.");
+        else if (liveCount >= (circle.maxSlotsPerUser ?? 1)) setJoinUnavailable("You have reached this circle’s limit for slots per customer.");
         setIsOrganiser(circle.isRequestingUserAdmin ?? false);
         setJoinTerms(terms);
         setPaymentMethod(profile.defaultContributionPaymentMethod === "AUTOMATIC" ? "AUTOMATIC" : "MANUAL");
@@ -68,8 +87,9 @@ export function RequestToJoin() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, addSlot]);
 
+  const canJoin = Boolean(eligibility && (eligibility.canJoin || alreadyInCircle) && !joinUnavailable);
   const terms = joinTerms?.snapshot;
   const contributionKobo = Number(terms?.circle.contributionAmountKobo ?? 0);
   const requiredCollateralKobo = Number(terms?.collateral.amountKobo ?? 0);
@@ -88,7 +108,7 @@ export function RequestToJoin() {
     : "Not set yet";
 
   const handleSubmit = async () => {
-    if (!eligibility?.canJoin) return;
+    if (!canJoin || loading) return;
     if (!agreed) {
       setAgreementError("You must agree to the group rules and payout structure.");
       return;
@@ -104,8 +124,10 @@ export function RequestToJoin() {
     setLoading(true);
     try {
       if (!joinTerms) throw new Error("Current group terms are not available.");
-      await joinRoscaCircle(id!, { accepted: true, termsHash: joinTerms.hash, paymentMethod });
-      navigate(isOrganiser ? `/rosca/groups/${id}` : `/rosca/${id}/summary`);
+      const result = await joinRoscaCircle(id!, { accepted: true, termsHash: joinTerms.hash, paymentMethod });
+      navigate(isOrganiser ? `/rosca/groups/${id}` : `/rosca/${id}/summary`, {
+        state: { membershipId: result.data?.id, paymentMethod: result.data?.paymentMethod },
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to join group.";
       if (err instanceof ApiError && err.appCode === "ROSCA_TERMS_CHANGED" && id) {
@@ -153,11 +175,11 @@ export function RequestToJoin() {
               <IconArrowLeft size={18} color="#374151" />
             </button>
             <Text fw={700} className="text-[22px] text-[#0F172A]">
-              {isOrganiser ? "Join your group as a member" : "Request to Join Group"}
+              {addSlot ? "Request another slot" : isOrganiser ? "Join your group as a member" : "Request to Join Group"}
             </Text>
           </div>
           <Text fw={400} className="mt-2 ml-12 text-[14px] text-[#6B7280]">
-            Fill the form to join the group.
+            Review the terms and payment method for this slot.
           </Text>
         </div>
 
@@ -171,9 +193,11 @@ export function RequestToJoin() {
             {error}
           </Alert>
         )}
+        {joinUnavailable && <Alert color="yellow">{joinUnavailable}</Alert>}
+        {alreadyInCircle && !joinUnavailable && <Text size="sm">Each additional slot reserves its own collateral and requires a verified bank account in your name.</Text>}
         <Text size="sm" c="dimmed">
           {eligibilityError ? 'Unable to check your group participation limit.' : eligibility
-            ? eligibility.canJoin ? `${eligibility.ongoingMemberships} of ${eligibility.limit} ongoing memberships, including pending requests.`
+            ? (eligibility.canJoin || alreadyInCircle) ? `${eligibility.ongoingMemberships} of ${eligibility.limit} ongoing groups, including pending requests.`
               : `You can join up to ${eligibility.limit} ongoing groups at a time. Pending requests count toward this limit.`
             : 'Checking your participation limit…'}
         </Text>
@@ -248,10 +272,10 @@ export function RequestToJoin() {
 
           <button
             onClick={handleSubmit}
-            disabled={!hasSufficientBalance || !eligibility?.canJoin}
+            disabled={!hasSufficientBalance || !canJoin}
             className="mt-2 w-full rounded-xl bg-[#02A36E] py-4 text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:bg-[#9CA3AF]"
           >
-            {isOrganiser ? 'Confirm & Join' : 'Request to Join'}
+            {addSlot ? 'Submit slot request' : isOrganiser ? 'Confirm & Join' : 'Request to Join'}
           </button>
         </div>
       </div>

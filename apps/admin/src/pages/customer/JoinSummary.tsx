@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Text, Loader } from "@mantine/core";
 import { IconArrowLeft, IconCheck, IconAlertCircle } from "@tabler/icons-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   getRoscaCircle,
   getWalletBalance,
@@ -27,6 +27,7 @@ function formatDate(date: Date): string {
 export function JoinSummary() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const join = useLocation().state as { membershipId?: string; paymentMethod?: string } | null;
 
   const [circle, setCircle] = useState<RoscaCircle | null>(null);
   const [walletBalance, setWalletBalance] = useState(0);
@@ -126,6 +127,10 @@ export function JoinSummary() {
             Savings Details
           </Text>
           <div className="flex flex-col gap-4">
+            {join?.membershipId && <Text size="sm">Slot request submitted · {join.paymentMethod === "AUTOMATIC" ? "Automatic" : "Manual"} contributions</Text>}
+            {circle.status === "DRAFT" && (circle.maxSlotsPerUser ?? 1) > 1 && circle.filledSlots < circle.maxSlots && (
+              <button type="button" className="self-start text-sm font-semibold text-[#0B6B55]" onClick={() => navigate(`/rosca/${id}/join?addSlot=1`)}>Request another slot</button>
+            )}
             <div className="flex items-center justify-between">
               <Text fw={500} className="text-[13px] text-[#6B7280]">
                 Contribution per {frequencyLabel[frequency] ?? "cycle"}

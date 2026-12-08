@@ -8,7 +8,7 @@ import {
   IconClock,
 } from "@tabler/icons-react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ApiError, getInvitePreview, getUserProfile, joinByInvite } from "@/utils/api";
+import { ApiError, getInvitePreview, getMyJoinRequests, getUserProfile, joinByInvite } from "@/utils/api";
 import type { ContributionPaymentMethod, InvitePreview } from "@/utils/api";
 import { AutomaticContributionDetails, ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect";
 import { useRoscaJoinEligibility } from "@/hooks/useRoscaJoinEligibility";
@@ -44,6 +44,8 @@ export function InviteAccept() {
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [alreadyInCircle, setAlreadyInCircle] = useState(false);
+  const [joinedSlot, setJoinedSlot] = useState<{ id: string; paymentMethod: ContributionPaymentMethod } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<ContributionPaymentMethod>("MANUAL");
 
   useEffect(() => {
@@ -58,12 +60,14 @@ export function InviteAccept() {
     let active = true;
     setState("loading-preview");
     setAgreed(false);
+    setAlreadyInCircle(false);
     setErrorMessage("");
-    Promise.all([getInvitePreview(token), getUserProfile()])
-      .then(([data, profile]) => {
+    Promise.all([getInvitePreview(token), getUserProfile(), getMyJoinRequests().catch(() => [])])
+      .then(([data, profile, requests]) => {
         if (!active) return;
         setPaymentMethod(profile.defaultContributionPaymentMethod === "AUTOMATIC" ? "AUTOMATIC" : "MANUAL");
         setPreview(data);
+        setAlreadyInCircle(requests.some((slot) => slot.circleId === data.terms.snapshot.circle.id && ["ACTIVE", "PENDING"].includes(slot.status)));
         setState("confirm");
       })
       .catch((err) => {
@@ -78,11 +82,14 @@ export function InviteAccept() {
     return () => { active = false; };
   }, [token, navigate]);
 
+  const canJoin = Boolean(eligibility && (eligibility.canJoin || alreadyInCircle));
+
   async function handleAccept() {
-    if (!token || !preview || !eligibility?.canJoin || !agreed) return;
+    if (!token || !preview || !canJoin || !agreed) return;
     setState("submitting");
     try {
-      await joinByInvite(token, { accepted: true, termsHash: preview.terms.hash, paymentMethod });
+      const result = await joinByInvite(token, { accepted: true, termsHash: preview.terms.hash, paymentMethod });
+      setJoinedSlot(result.data ?? null);
       setState("success");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
@@ -248,7 +255,7 @@ export function InviteAccept() {
 
           <Text size="sm" c="dimmed" mt="md">
             {eligibilityError ? 'Could not check your participation limit.' : eligibility
-              ? eligibility.canJoin ? `${eligibility.ongoingMemberships} of ${eligibility.limit} ongoing groups joined or pending.`
+              ? canJoin ? `${eligibility.ongoingMemberships} of ${eligibility.limit} ongoing groups joined or pending.`
                 : `You can join up to ${eligibility.limit} ongoing groups at a time. Pending requests count toward this limit.`
               : 'Checking your participation limit…'}
           </Text>
@@ -279,7 +286,7 @@ export function InviteAccept() {
             </button>
             <button
               onClick={handleAccept}
-              disabled={!eligibility?.canJoin || !agreed}
+              disabled={!canJoin || !agreed}
               className="flex-1 cursor-pointer rounded-xl py-3.5 text-[14px] font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ background: PRIMARY }}
             >
@@ -319,7 +326,7 @@ export function InviteAccept() {
             >
               You're now a member of{" "}
               <span className="font-semibold text-[#0F172A]">
-                {preview.circle.name}
+                {preview.circle.name}{joinedSlot?.paymentMethod ? ` · ${joinedSlot.paymentMethod === "AUTOMATIC" ? "Automatic" : "Manual"} contributions` : ""}
               </span>
               .
             </Text>

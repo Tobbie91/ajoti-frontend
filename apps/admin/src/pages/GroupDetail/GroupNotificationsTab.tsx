@@ -21,7 +21,7 @@ interface ReviewRow {
 }
 
 export function GroupNotificationsTab({ circleId, members }: { circleId: string; members: ApiMemberBasic[] }) {
-  const activeMembers = members.filter((m) => m.status === 'ACTIVE')
+  const activeMembers = [...new Map(members.filter(m => m.status === 'ACTIVE').map(m => [m.userId, m])).values()]
 
   // Notifications
   const [notifMessage, setNotifMessage] = useState('')

@@ -200,10 +200,10 @@ export function ContributionStatusNotice({
         {overdue && <p>Applicable penalty is calculated at payment.</p>}
       </div>
       <div className="contribution-notice-actions">
-        <Link className="contribution-primary" to={`/rosca/${row.circleId}`}>
+        <Link className="contribution-primary" to={`/rosca/${row.circleId}${row.membershipId ? `?membershipId=${encodeURIComponent(row.membershipId)}` : ""}`}>
           {overdue ? "Pay overdue contribution" : "Pay contribution"}
         </Link>
-        <Link className="contribution-secondary" to={`/rosca/${row.circleId}`}>
+        <Link className="contribution-secondary" to={`/rosca/${row.circleId}${row.membershipId ? `?membershipId=${encodeURIComponent(row.membershipId)}` : ""}`}>
           View circle
         </Link>
       </div>
@@ -268,7 +268,7 @@ export function PersonalContributionCard({
               <p>{deadlineLabel(row.deadline)}</p>
             </>
           )}
-          <Link className="growth-pay-link" to={`/rosca/${row.circleId}`}>
+          <Link className="growth-pay-link" to={`/rosca/${row.circleId}${row.membershipId ? `?membershipId=${encodeURIComponent(row.membershipId)}` : ""}`}>
             {row.remaining === 0n ? "View circle" : "View contribution"}
           </Link>
         </>

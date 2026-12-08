@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Button, Text } from '@mantine/core'
 import { getContributionPaymentPreference, setContributionPaymentPreference, type ContributionPaymentMethod } from '@/utils/api/rosca'
 
-export function ContributionPaymentPreference({ circleId }: { circleId: string }) {
+export function ContributionPaymentPreference({ circleId, membershipId }: { circleId: string; membershipId?: string }) {
   const [paymentPreference, setPaymentPreference] = useState<ContributionPaymentMethod | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -19,7 +19,7 @@ export function ContributionPaymentPreference({ circleId }: { circleId: string }
     setLoadError(false)
     setPaymentPreference(null)
     setPaymentPreferenceMessage(null)
-    getContributionPaymentPreference(circleId)
+    getContributionPaymentPreference(circleId, membershipId)
       .then(value => {
         if (value !== 'MANUAL' && value !== 'AUTOMATIC') throw new Error('Unavailable preference')
         if (active) { setPaymentPreference(value); setLoaded(true) }
@@ -27,7 +27,7 @@ export function ContributionPaymentPreference({ circleId }: { circleId: string }
       .catch(() => { if (active) setLoadError(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [circleId, retry])
+  }, [circleId, membershipId, retry])
 
   return (
     <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
@@ -41,7 +41,7 @@ export function ContributionPaymentPreference({ circleId }: { circleId: string }
           setPaymentPreferenceMessage(null)
         }}
       />
-      <Text size="xs" c="dimmed" mt="xs">This preference applies to this circle only.</Text>
+      <Text size="xs" c="dimmed" mt="xs">This preference applies to {membershipId ? "this slot" : "this circle"} only.</Text>
       {paymentPreference === 'AUTOMATIC' && <AutomaticContributionDetails />}
       {loading && <Text role="status" size="sm" mt="xs">Loading saved preference…</Text>}
       {loadError && <Text role="alert" size="sm" c="red" mt="xs">Unable to load payment preference. <button type="button" className="font-semibold underline" onClick={() => setRetry(value => value + 1)}>Try again</button></Text>}
@@ -50,7 +50,7 @@ export function ContributionPaymentPreference({ circleId }: { circleId: string }
         setPaymentPreferenceSaving(true)
         setPaymentPreferenceMessage(null)
         try {
-          const updated = await setContributionPaymentPreference(circleId, paymentPreference)
+          const updated = await setContributionPaymentPreference(circleId, paymentPreference, membershipId)
           if (updated !== 'MANUAL' && updated !== 'AUTOMATIC') throw new Error('The server returned an invalid payment preference.')
           setPaymentPreference(updated)
           setPaymentPreferenceMessage('Payment preference saved')

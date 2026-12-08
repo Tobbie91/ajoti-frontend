@@ -1,4 +1,3 @@
-import { ContributionPaymentPreference } from './growth/ContributionPaymentPreference';
 import { useState, useEffect } from "react";
 import { Text, Avatar, Badge, Table, Textarea, Loader, Select, Button } from "@mantine/core";
 import {
@@ -264,7 +263,7 @@ export function GroupDetails({ previewOnlyOverride = false }: { previewOnlyOverr
                     .toUpperCase();
                   return (
                     <Avatar
-                      key={m.userId}
+                      key={m.membershipId ?? m.userId}
                       src={m.avatarUrl || undefined}
                       size={40}
                       radius="xl"
@@ -517,7 +516,6 @@ export function GroupDetails({ previewOnlyOverride = false }: { previewOnlyOverr
             {isCurrentUserAdmin && !isMember && (
               <RoscaJoinAction circleId={id!} label="Join as a member" unavailableReason={circleStatus !== "DRAFT" ? "This group is no longer accepting members." : Number(group.slotsLeft) <= 0 ? "This group is full." : undefined} />
             )}
-            {isMember && circleStatus === 'ACTIVE' && <ContributionPaymentPreference key={id} circleId={id!} />}
             {canRequestExit && (
               <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
                 <Text size="sm" c="dimmed">Leaving a group requires Support review. Your membership and collateral remain unchanged until the request is approved.</Text>
@@ -562,7 +560,7 @@ export function GroupDetails({ previewOnlyOverride = false }: { previewOnlyOverr
                   .toUpperCase();
                 return (
                   <button
-                    key={m.userId}
+                    key={m.membershipId ?? m.userId}
                     onClick={() => {
                       if (!alreadyReviewed) {
                         setReviewTarget(m);

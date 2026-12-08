@@ -280,7 +280,7 @@ export function GroupDetail() {
         setActivateModal(false)
         setActivateSuccess(false)
         // Refresh circle data
-        getAdminCircleDetail(id).then(setCircleData).catch(() => {})
+        setRefreshVersion((value) => value + 1)
       }, 1500)
     } catch (err) {
       setActivateError(err instanceof Error ? err.message : 'Failed to activate circle')
@@ -311,15 +311,18 @@ export function GroupDetail() {
 
   // Assign position modal state
   const [assignModal, setAssignModal] = useState(false)
-  const [assignMember, setAssignMember] = useState<{ userId: string; name: string } | null>(null)
+  const [assignMember, setAssignMember] = useState<ApiMember | null>(null)
   const [assignPosition, setAssignPosition] = useState('')
   const [assignLoading, setAssignLoading] = useState(false)
   const [assignError, setAssignError] = useState<string | null>(null)
   const [assignSuccess, setAssignSuccess] = useState(false)
   const [existingAssignments, setExistingAssignments] = useState<PayoutAssignment[]>([])
+  const [assignReady, setAssignReady] = useState(false)
 
-  function openAssignModal(member: { userId: string; name: string }) {
-    if (!memberProgress || groupStatus === 'COMPLETED' || memberProgress.members.find(item => item.userId === member.userId)?.payoutStatus !== 'UPCOMING') return
+  function openAssignModal(member: ApiMember) {
+    if (circleData?.status !== 'DRAFT') return
+    setExistingAssignments([])
+    setAssignReady(false)
     setAssignMember(member)
     setAssignPosition('')
     setAssignError(null)
@@ -328,21 +331,48 @@ export function GroupDetail() {
     // Load current assignments to show context
     if (id) {
       getPayoutConfig(id)
-        .then((cfg) => setExistingAssignments(cfg.assignments ?? []))
-        .catch(() => {})
+        .then((cfg) => {
+          setExistingAssignments(cfg.assignments ?? [])
+          setAssignReady(true)
+        })
+        .catch(() => setAssignError('Unable to load the current payout assignments.'))
     }
   }
 
   async function handleAssignPosition() {
-    if (!id || !assignMember || !assignPosition || !memberProgress || memberProgress.members.find(member => member.userId === assignMember.userId)?.payoutStatus !== 'UPCOMING') return
-    const pos = parseInt(assignPosition)
-    if (!pos || pos < 1) { setAssignError('Enter a valid position number'); return }
+    if (!id || !assignMember || !assignReady || circleData?.status !== 'DRAFT') return
+    const pos = Number(assignPosition)
+    if (!Number.isInteger(pos) || pos < 1 || pos > circleData.maxSlots) {
+      setAssignError('Choose a valid payout position.')
+      return
+    }
+    const matchingSlots = existingAssignments.filter((item) =>
+      assignMember.membershipId ? item.membershipId === assignMember.membershipId : item.userId === assignMember.userId)
+    if (matchingSlots.length !== 1) {
+      setAssignError('This slot could not be identified in the payout configuration.')
+      return
+    }
+    const [selected] = matchingSlots
+    const assignments = existingAssignments.flatMap((item) => {
+      const position = item === selected ? pos : item.position === pos ? selected.position : item.position
+      return position == null ? [] : [{ userId: item.userId, membershipId: item.membershipId, position }]
+    }).sort((a, b) => a.position - b.position)
+    if (assignments.some((item, index) => index > 0 &&
+      (assignments[index - 1].position === item.position ||
+        (assignments[index - 1].position + 1 === item.position && assignments[index - 1].userId === item.userId)))) {
+      setAssignError('Use unique payout positions and leave a gap between slots belonging to the same customer.')
+      return
+    }
+    if (selected.position == null && existingAssignments.some((item) => item.position === pos)) {
+      setAssignError('Choose an unassigned position for this slot.')
+      return
+    }
     setAssignLoading(true)
     setAssignError(null)
     try {
       await updatePayoutConfig(id, {
         payoutLogic: 'ADMIN_ASSIGNED',
-        assignments: [{ userId: assignMember.userId, position: pos }],
+        assignments,
       })
       setAssignSuccess(true)
       setTimeout(() => {
@@ -423,7 +453,7 @@ export function GroupDetail() {
     }
   }
 
-  type ApiMember = { userId: string; name: string; status: string; position: number | null; joinedAt: string; avatarUrl?: string | null }
+  type ApiMember = { membershipId?: string; slotNumber?: number; userId: string; name: string; status: string; position: number | null; joinedAt: string; avatarUrl?: string | null }
   const apiMembers: ApiMember[] = ((circleData as Record<string, unknown>)?.members as ApiMember[]) ?? []
   const filteredMembers = apiMembers.filter((m) =>
     m.name.toLowerCase().includes(memberSearch.toLowerCase()),
@@ -698,6 +728,7 @@ export function GroupDetail() {
         <Tabs.Panel value="members" pt="lg">
           <GroupMembersTab
             isCompleted={isCompleted}
+            canAssignPositions={circleData?.status === "DRAFT"}
             inviteName={inviteName}
             onInviteNameChange={setInviteName}
             inviteContact={inviteContact}
@@ -1236,17 +1267,17 @@ export function GroupDetail() {
               <IconX size={20} stroke={1.5} color="#868e96" style={{ cursor: 'pointer' }} onClick={() => setAssignModal(false)} />
             </Group>
             <Text fz="sm" c="dimmed">
-              Assign a payout slot position to <strong>{assignMember?.name}</strong>. This determines when they receive the group payout.
+              Assign a payout slot position to <strong>{assignMember?.name}{assignMember?.slotNumber != null ? ` · Slot ${assignMember.slotNumber}` : ""}</strong>. This determines when they receive the group payout.
             </Text>
             {existingAssignments.length > 0 && (
               <Paper p="sm" radius="md" style={{ background: '#f8f9fa', border: '1px solid #e9ecef' }}>
                 <Text fz="xs" fw={600} c="dimmed" mb={6}>Current Assignments</Text>
                 <Stack gap={4}>
                   {existingAssignments.map((a) => {
-                    const isPaidOut = memberProgress?.members.some(member => member.userId === a.userId && member.payoutStatus === 'PAID')
+                    const isPaidOut = memberProgress?.members.some(member => (a.membershipId ? member.membershipId === a.membershipId : member.userId === a.userId) && member.payoutStatus === 'PAID')
                     return (
-                      <Group key={a.userId} justify="space-between">
-                        <Text fz="xs" fw={500}>{a.name}</Text>
+                      <Group key={a.membershipId ?? a.userId} justify="space-between">
+                        <Text fz="xs" fw={500}>{a.name}{a.slotNumber != null ? ` · Slot ${a.slotNumber}` : ""}</Text>
                         <Group gap={4}>
                           <Text fz="xs" c={a.position ? PRIMARY : '#868e96'}>
                             {a.position ? `Position ${a.position}` : 'Unassigned'}
@@ -1264,7 +1295,7 @@ export function GroupDetail() {
               </Paper>
             )}
             {(() => {
-              const totalSlots = existingAssignments.length || apiMembers.length
+              const totalSlots = assignReady ? (circleData?.maxSlots ?? 0) : 0
               const paidPositions = new Set(
                 (memberProgress?.members ?? []).filter(member => member.payoutStatus === 'PAID').map(member => member.payoutPosition).filter(position => position != null)
               )
@@ -1315,7 +1346,7 @@ export function GroupDetail() {
                 flex={1}
                 style={{ background: PRIMARY }}
                 loading={assignLoading}
-                disabled={!assignPosition.trim()}
+                disabled={!assignReady || !assignPosition.trim()}
                 onClick={handleAssignPosition}
               >
                 Assign

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Select, Text } from "@mantine/core";
 import { ContributionPaymentPreference } from "@/pages/customer/growth/ContributionPaymentPreference";
+import { approvedCircleSlots } from "@/utils/rosca-slots";
 import { getMyParticipations, type ContributionPaymentMethod } from "@/utils/api";
 
 export function ProfileContributionPreferences({
@@ -10,7 +11,7 @@ export function ProfileContributionPreferences({
   defaultMethod: ContributionPaymentMethod | null;
   profileLoading: boolean;
 }) {
-  const [circles, setCircles] = useState<{ value: string; label: string }[] | null>(null);
+  const [circles, setCircles] = useState<{ value: string; label: string; circleId: string; membershipId?: string }[] | null>(null);
   const [circleId, setCircleId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -20,15 +21,31 @@ export function ProfileContributionPreferences({
     getMyParticipations()
       .then((memberships) => {
         if (!active) return;
-        setCircles(memberships
-          .filter((circle) => circle.status === "ACTIVE" && circle.userMembershipStatus === "ACTIVE")
-          .map((circle) => ({ value: circle.id, label: circle.name })));
+        let userId = "";
+        try {
+          const user = JSON.parse(localStorage.getItem("user") ?? "{}");
+          userId = user.id ?? user._id ?? "";
+        } catch { /* Prefer the authenticated response's own slots. */ }
+        setCircles(memberships.filter((circle) => circle.status === "ACTIVE").flatMap((circle) => {
+          const slots = approvedCircleSlots(circle, userId);
+          if (slots.length) return slots.filter((slot) => slot.status === "ACTIVE").map((slot) => ({
+            value: slot.membershipId,
+            label: `${circle.name} · Slot ${slot.slotNumber}`,
+            circleId: circle.id,
+            membershipId: slot.membershipId,
+          }));
+          return circle.userMembershipStatus === "ACTIVE" && (circle.maxSlotsPerUser ?? 1) === 1
+            ? [{ value: circle.id, label: circle.name, circleId: circle.id }]
+            : [];
+        }));
       })
       .catch(() => {
         if (active) setLoadError(true);
       });
     return () => { active = false; };
   }, [attempt]);
+
+  const selected = circles?.find((circle) => circle.value === circleId);
 
   return (
     <section aria-labelledby="ajo-contribution-heading" className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-6">
@@ -60,7 +77,7 @@ export function ProfileContributionPreferences({
             onChange={setCircleId}
             data={circles}
           />
-          {circleId && <ContributionPaymentPreference key={circleId} circleId={circleId} />}
+          {selected && <ContributionPaymentPreference key={selected.value} circleId={selected.circleId} membershipId={selected.membershipId} />}
         </>
       )}
     </section>

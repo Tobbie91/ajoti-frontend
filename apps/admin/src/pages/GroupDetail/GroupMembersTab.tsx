@@ -5,10 +5,11 @@ import type { CircleInvite } from '@/utils/api'
 
 const PRIMARY = '#0b6b55'
 
-type ApiMember = { userId: string; name: string; status: string; position: number | null; joinedAt: string; avatarUrl?: string | null }
+type ApiMember = { membershipId?: string; slotNumber?: number; userId: string; name: string; status: string; position: number | null; joinedAt: string; avatarUrl?: string | null }
 
 interface GroupMembersTabProps {
   isCompleted: boolean
+  canAssignPositions: boolean
   inviteName: string
   onInviteNameChange: (value: string) => void
   inviteContact: string
@@ -22,7 +23,7 @@ interface GroupMembersTabProps {
   onMemberSearchChange: (value: string) => void
   filteredMembers: ApiMember[]
   memberProgress: SharedProgress['members'] | undefined
-  onAssignPosition: (member: { userId: string; name: string }) => void
+  onAssignPosition: (member: ApiMember) => void
   invites: CircleInvite[]
   invitesLoading: boolean
   onRefreshInvites: () => void
@@ -32,6 +33,7 @@ interface GroupMembersTabProps {
 
 export function GroupMembersTab({
   isCompleted,
+  canAssignPositions,
   inviteName,
   onInviteNameChange,
   inviteContact,
@@ -173,17 +175,17 @@ export function GroupMembersTab({
               </Table.Tr>
             )}
             {filteredMembers.map((member) => {
-              const progress = memberProgress?.find(item => item.userId === member.userId)
+              const progress = memberProgress?.find(item => member.membershipId ? item.membershipId === member.membershipId : item.userId === member.userId)
               const hasPayout = progress?.payoutStatus === 'PAID'
-              const positionLocked = isCompleted || hasPayout || !progress
+              const positionLocked = !canAssignPositions || hasPayout
               return (
-              <Table.Tr key={member.userId}>
+              <Table.Tr key={member.membershipId ?? member.userId}>
                 <Table.Td>
                   <Group gap="sm" align="center">
                     <Avatar src={member.avatarUrl || undefined} size={32} radius="xl" color="gray">
                       {member.name.charAt(0)}
                     </Avatar>
-                    <Text fz="sm" fw={500}>{member.name}</Text>
+                    <Text fz="sm" fw={500}>{member.name}{member.slotNumber != null ? ` · Slot ${member.slotNumber}` : ""}</Text>
                   </Group>
                 </Table.Td>
                 <Table.Td style={{ minWidth: 180 }}>
@@ -216,11 +218,11 @@ export function GroupMembersTab({
                     size="xs"
                     radius="md"
                     disabled={positionLocked}
-                    title={!progress ? 'Payout status unavailable' : positionLocked ? 'Position cannot be changed after payout or completion' : undefined}
+                    title={positionLocked ? 'Positions can be changed only before the circle starts' : undefined}
                     style={hasPayout ? { borderColor: '#dee2e6', color: '#adb5bd' } : { borderColor: PRIMARY, color: PRIMARY }}
-                    onClick={() => !positionLocked && onAssignPosition({ userId: member.userId, name: member.name })}
+                    onClick={() => !positionLocked && onAssignPosition(member)}
                   >
-                    {hasPayout ? 'Paid Out' : !progress ? 'Payout status unavailable' : 'Assign Position'}
+                    {hasPayout ? 'Paid Out' : 'Assign Position'}
                   </Button>
                 </Table.Td>
               </Table.Tr>

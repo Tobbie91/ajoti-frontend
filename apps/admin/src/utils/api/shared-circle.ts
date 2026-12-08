@@ -7,7 +7,7 @@ export interface SharedHealth {
 }
 export interface SharedProgress {
   circleId: string; durationCycles: number;
-  members: { userId: string; name: string; completedCycles: number; durationCycles: number; payoutStatus: string; payoutPosition: number | null }[]
+  members: { membershipId?: string; slotNumber?: number; userId: string; name: string; completedCycles: number; durationCycles: number; payoutStatus: string; payoutPosition: number | null }[]
 }
 export interface ContributionSummary {
   circleId: string; cycleNumber: number; totalCollected: string;

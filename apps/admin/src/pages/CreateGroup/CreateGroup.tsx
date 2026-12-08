@@ -53,6 +53,7 @@ export function CreateGroup() {
   // Step 3 state
   const [privacyAccess, setPrivacyAccess] = useState('open')
   const [participants, setParticipants] = useState<number | string>(10)
+  const [maxSlotsPerUser, setMaxSlotsPerUser] = useState<number | string>(1)
 
   // Rules modal
   const [rulesOpened, { open: openRules, close: closeRules }] = useDisclosure(false)
@@ -345,7 +346,7 @@ export function CreateGroup() {
 
             {/* Number of Participants */}
             <NumberInput
-              label="Number of Participants"
+              label="Total circle slots"
               value={participants}
               onChange={setParticipants}
               min={2}
@@ -354,6 +355,15 @@ export function CreateGroup() {
                 label: { fontWeight: 600, marginBottom: 4 },
                 input: { border: '1px solid #dee2e6' },
               }}
+            />
+
+            <NumberInput
+              label="Maximum slots per customer"
+              value={maxSlotsPerUser}
+              onChange={setMaxSlotsPerUser}
+              min={1}
+              max={Math.ceil(Number(participants) / 2)}
+              allowDecimal={false}
             />
 
             {/* Add Rules */}
@@ -655,6 +665,10 @@ export function CreateGroup() {
                   const freqMap: Record<string, string> = { weekly: 'WEEKLY', biweekly: 'BI_WEEKLY', monthly: 'MONTHLY' }
                   const freq = freqMap[frequency[0]] || 'MONTHLY'
                   const visibility = privacyAccess === 'open' ? 'PUBLIC' : 'PRIVATE'
+                  const slotLimit = Number(maxSlotsPerUser)
+                  if (!Number.isInteger(slotLimit) || slotLimit < 1 || slotLimit > Math.ceil(Number(participants) / 2)) {
+                    throw new Error('Maximum slots per customer must be between 1 and half the total slots, rounded up.')
+                  }
                   await createRoscaCircle({
                     name: groupName,
                     description: description || tagline,
@@ -662,6 +676,7 @@ export function CreateGroup() {
                     frequency: freq as 'MONTHLY' | 'WEEKLY' | 'BI_WEEKLY',
                     durationCycles: Number(participants) || 10,
                     maxSlots: Number(participants) || 10,
+                    ...(slotLimit > 1 ? { maxSlotsPerUser: slotLimit } : {}),
                     payoutLogic: payoutStructure,
                     contributionCutoffTime,
                     visibility,

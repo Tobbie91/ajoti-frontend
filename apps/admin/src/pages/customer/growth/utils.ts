@@ -43,7 +43,8 @@ export function mapSchedulesToCycles(
   schedules: RoscaSchedule[],
   members: CircleMember[],
 ): CycleRow[] {
-  const memberMap = new Map(members.map((m) => [m.userId, m.name]));
+  const slotMap = new Map(members.filter((member) => member.membershipId).map((member) => [member.membershipId, member]));
+  const personMap = new Map(members.map((member) => [member.userId, member.name]));
   const sorted = [...schedules].sort(
     (a, b) => (a.cycleNumber ?? 0) - (b.cycleNumber ?? 0),
   );
@@ -51,9 +52,9 @@ export function mapSchedulesToCycles(
   return sorted.map((s) => {
     const st = (s.status ?? "").toUpperCase();
     const rowStatus: CycleRow["status"] = ({ COMPLETED: 'Completed', PAID: 'Completed', IN_PROGRESS: 'Current', UPCOMING: 'Upcoming', SKIPPED: 'Skipped', CANCELLED: 'Cancelled' } as const)[st as 'COMPLETED'] ?? 'Unavailable';
-    const recipientName = s.recipientName ?? (s.recipientId
-      ? (memberMap.get(s.recipientId) ?? `Cycle ${s.cycleNumber}`)
-      : `Cycle ${s.cycleNumber}`);
+    const recipientSlot = s.recipientMembershipId ? slotMap.get(s.recipientMembershipId) : undefined;
+    const name = s.recipientName ?? recipientSlot?.name ?? (s.recipientId ? personMap.get(s.recipientId) : undefined) ?? `Cycle ${s.cycleNumber}`;
+    const recipientName = recipientSlot?.slotNumber == null ? name : `${name} · Slot ${recipientSlot.slotNumber}`;
     return {
       cycle: s.cycleNumber ?? 0,
       recipientName,

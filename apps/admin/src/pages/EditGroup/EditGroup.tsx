@@ -48,6 +48,7 @@ export function EditGroup() {
   const [contributionCutoffTime, setContributionCutoffTime] = useState<string | null>('18:00')
   const [visibility, setVisibility] = useState<string | null>(null)
   const [maxSlots, setMaxSlots] = useState<number | ''>('')
+  const [maxSlotsPerUser, setMaxSlotsPerUser] = useState<number | string>(1)
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -67,6 +68,7 @@ export function EditGroup() {
         setContributionCutoffTime(data.contributionCutoffTime ?? '18:00')
         setVisibility(data.visibility)
         setMaxSlots(data.maxSlots)
+        setMaxSlotsPerUser(data.maxSlotsPerUser ?? 1)
       })
       .catch((e) => setLoadError(e instanceof Error ? e.message : 'Failed to load group'))
       .finally(() => setLoading(false))
@@ -85,11 +87,16 @@ export function EditGroup() {
     setSaving(true)
     setSaveError(null)
     try {
+      const slotLimit = Number(maxSlotsPerUser)
+      if (isDraft && (!Number.isInteger(slotLimit) || slotLimit < 1 || slotLimit > Math.ceil(Number(maxSlots) / 2))) {
+        throw new Error('Maximum slots per customer must be between 1 and half the total slots, rounded up.')
+      }
       await updateRoscaCircle(id, {
         name: groupName,
         description: groupDescription,
         contributionAmount: String(Math.round(Number(contributionAmount) * 100)),
         maxSlots: Number(maxSlots),
+        ...(isDraft && slotLimit !== (circle.maxSlotsPerUser ?? 1) ? { maxSlotsPerUser: slotLimit } : {}),
         frequency: frequency as 'MONTHLY' | 'WEEKLY' | 'BI_WEEKLY',
         contributionCutoffTime: contributionCutoffTime ?? undefined,
         visibility: visibility ?? undefined,
@@ -269,6 +276,15 @@ export function EditGroup() {
               styles={inputStyles}
               disabled={!isDraft}
               description={`Cannot be set below ${minSlots} (${filledSlots} current member${filledSlots === 1 ? '' : 's'}${pendingCount > 0 ? ` + ${pendingCount} pending request${pendingCount === 1 ? '' : 's'}` : ''})`}
+            />
+            <NumberInput
+              label="Maximum slots per customer"
+              value={maxSlotsPerUser}
+              onChange={setMaxSlotsPerUser}
+              min={1}
+              max={Math.ceil(Number(maxSlots) / 2)}
+              allowDecimal={false}
+              disabled={!isDraft}
             />
           </Paper>
 
