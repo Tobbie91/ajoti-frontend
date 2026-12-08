@@ -6,7 +6,7 @@ import {
   request,
 } from "./client";
 import type { WalletBalance } from "./finance";
-import type { RoscaJoinTerms, RoscaTermsAcceptance, RoscaJoinResponse } from "./rosca";
+import type { ContributionPaymentMethod, RoscaJoinTerms, RoscaTermsAcceptance, RoscaJoinResponse } from "./rosca";
 import { getRoscaCircle, type PeerReview } from "./community";
 import { storeCachedCustomerUser } from "../customer-storage";
 
@@ -182,6 +182,7 @@ export interface InvitePreview {
   email: string;
   expiresAt: string;
   usedAt: string | null;
+  offeredPositions?: number[];
   circle: {
     name: string;
     contributionAmount: string;
@@ -204,7 +205,7 @@ export async function getInvitePreview(token: string): Promise<InvitePreview> {
 
 export async function joinByInvite(
   token: string,
-  acceptance: RoscaTermsAcceptance,
+  acceptance: RoscaTermsAcceptance & { slotPaymentMethods?: ContributionPaymentMethod[] },
 ): Promise<RoscaJoinResponse> {
   return authRequest("/api/rosca/join-by-invite", {
     method: "POST",

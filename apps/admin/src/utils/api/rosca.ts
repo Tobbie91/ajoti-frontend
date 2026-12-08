@@ -52,7 +52,7 @@ export interface RoscaTermsAcceptance {
 
 export interface RoscaJoinResponse {
   message?: string;
-  data: { id: string; paymentMethod: ContributionPaymentMethod };
+  data: { id: string; paymentMethod: ContributionPaymentMethod; memberships?: { id: string; paymentMethod: ContributionPaymentMethod }[] };
 }
 
 export async function getRoscaJoinTerms(circleId: string): Promise<RoscaJoinTerms> {

@@ -31,6 +31,13 @@ export async function sendCircleInvite(
   });
 }
 
+export async function sendSlotOffer(circleId: string, payload: { email: string; offeredPositions: number[] }): Promise<{ message: string }> {
+  return authRequest(`/api/admin/rosca/${circleId}/slot-offers`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function getCircleInvites(
   circleId: string,
 ): Promise<CircleInvite[]> {

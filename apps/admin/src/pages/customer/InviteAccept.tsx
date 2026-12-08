@@ -11,6 +11,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ApiError, getInvitePreview, getMyJoinRequests, getUserProfile, joinByInvite } from "@/utils/api";
 import type { ContributionPaymentMethod, InvitePreview } from "@/utils/api";
 import { AutomaticContributionDetails, ContributionPaymentMethodSelect } from "@/components/ContributionPaymentMethodSelect";
+import { formatKobo, kobo } from "@/utils/kobo";
 import { useRoscaJoinEligibility } from "@/hooks/useRoscaJoinEligibility";
 
 type PageState =
@@ -45,6 +46,7 @@ export function InviteAccept() {
   const [errorMessage, setErrorMessage] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [alreadyInCircle, setAlreadyInCircle] = useState(false);
+  const [offeredMethods, setOfferedMethods] = useState<Record<number, ContributionPaymentMethod>>({});
   const [joinedSlot, setJoinedSlot] = useState<{ id: string; paymentMethod: ContributionPaymentMethod } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<ContributionPaymentMethod>("MANUAL");
 
@@ -61,6 +63,7 @@ export function InviteAccept() {
     setState("loading-preview");
     setAgreed(false);
     setAlreadyInCircle(false);
+    setOfferedMethods({});
     setErrorMessage("");
     Promise.all([getInvitePreview(token), getUserProfile(), getMyJoinRequests().catch(() => [])])
       .then(([data, profile, requests]) => {
@@ -82,13 +85,25 @@ export function InviteAccept() {
     return () => { active = false; };
   }, [token, navigate]);
 
-  const canJoin = Boolean(eligibility && (eligibility.canJoin || alreadyInCircle));
+  const offeredPositions = preview?.offeredPositions ?? [];
+  const isSlotOffer = offeredPositions.length > 0;
+  const methods = offeredPositions.map((position) => offeredMethods[position] ?? paymentMethod);
+  const collateralPerSlot = kobo(preview?.terms.snapshot.collateral.amountKobo);
+  const contributionPerSlot = kobo(preview?.terms.snapshot.circle.contributionAmountKobo);
+  const slotCount = BigInt(offeredPositions.length);
+  const offerTotalsReady = collateralPerSlot !== null && contributionPerSlot !== null;
+  const authorizesAutomatic = isSlotOffer ? methods.includes("AUTOMATIC") : paymentMethod === "AUTOMATIC";
+  const canJoin = Boolean(eligibility && (eligibility.canJoin || alreadyInCircle) && (!isSlotOffer || offerTotalsReady));
 
   async function handleAccept() {
     if (!token || !preview || !canJoin || !agreed) return;
     setState("submitting");
     try {
-      const result = await joinByInvite(token, { accepted: true, termsHash: preview.terms.hash, paymentMethod });
+      const result = await joinByInvite(token, {
+        accepted: true,
+        termsHash: preview.terms.hash,
+        ...(isSlotOffer ? { slotPaymentMethods: methods } : { paymentMethod }),
+      });
       setJoinedSlot(result.data ?? null);
       setState("success");
     } catch (err) {
@@ -237,7 +252,12 @@ export function InviteAccept() {
             </Text>
             <ul className="mt-2 flex flex-col gap-1.5">
               {[
-                "A collateral amount will be reserved from your wallet",
+                isSlotOffer
+                  ? `Total collateral to reserve from your wallet: ${collateralPerSlot === null ? "Unavailable" : formatKobo((collateralPerSlot * slotCount).toString())} across ${offeredPositions.length} slots`
+                  : "A collateral amount will be reserved from your wallet",
+                ...(isSlotOffer ? [
+                  `Total contribution per cycle: ${contributionPerSlot === null ? "Unavailable" : formatKobo((contributionPerSlot * slotCount).toString())}`,
+                ] : []),
                 "This invite link is single-use and personal to you",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2">
@@ -262,20 +282,32 @@ export function InviteAccept() {
           {eligibilityError && <button type="button" onClick={reload}>Check again</button>}
           <div className="mt-4 w-full">
             <Text size="sm" fw={600} mb="xs">Contribution payment method</Text>
-            <ContributionPaymentMethodSelect value={paymentMethod} onChange={(method) => {
+            {isSlotOffer ? offeredPositions.map((position, index) => (
+              <div key={position} className="mb-2">
+                <Text size="sm" mb={4}>Payout position {position}</Text>
+                <ContributionPaymentMethodSelect value={methods[index]} onChange={(method) => {
+                  setOfferedMethods(previous => ({ ...previous, [position]: method }));
+                  setAgreed(false);
+                }} />
+              </div>
+            )) : <ContributionPaymentMethodSelect value={paymentMethod} onChange={(method) => {
               setPaymentMethod(method);
               setAgreed(false);
-            }} />
-            {paymentMethod === "AUTOMATIC" && <AutomaticContributionDetails />}
+            }} />}
+            {authorizesAutomatic && <AutomaticContributionDetails />}
           </div>
 
           <Checkbox
             mt="md"
             checked={agreed}
             onChange={(event) => setAgreed(event.currentTarget.checked)}
-            label={paymentMethod === "AUTOMATIC"
-              ? "I accept the group terms and payout rules and authorize automatic wallet deductions for this circle."
-              : "I have read and accept these group terms and payout rules."}
+            label={authorizesAutomatic
+              ? isSlotOffer
+                ? "I accept the terms and collateral for these slots and authorize deductions for the slots set to Automatic."
+                : "I accept the group terms and payout rules and authorize automatic wallet deductions for this circle."
+              : isSlotOffer
+                ? "I accept the terms, payout positions and collateral reservation for these slots."
+                : "I have read and accept these group terms and payout rules."}
           />
           <div className="mt-7 flex w-full gap-3">
             <button
@@ -326,7 +358,7 @@ export function InviteAccept() {
             >
               You're now a member of{" "}
               <span className="font-semibold text-[#0F172A]">
-                {preview.circle.name}{joinedSlot?.paymentMethod ? ` · ${joinedSlot.paymentMethod === "AUTOMATIC" ? "Automatic" : "Manual"} contributions` : ""}
+                {preview.circle.name}{isSlotOffer ? ` · ${offeredPositions.length} slot(s) accepted` : joinedSlot?.paymentMethod ? ` · ${joinedSlot.paymentMethod === "AUTOMATIC" ? "Automatic" : "Manual"} contributions` : ""}
               </span>
               .
             </Text>

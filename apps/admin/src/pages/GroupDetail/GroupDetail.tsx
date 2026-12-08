@@ -1,3 +1,4 @@
+import { SlotOfferModal } from "./SlotOfferModal";
 import { getSharedProgress, type SharedProgress } from '@/utils/api/shared-circle'
 import { contributionDeadline, followingWatPayout, watCutoffTime } from '@/utils/deadline-extension'
 import { useState, useEffect, useRef } from 'react'
@@ -187,6 +188,8 @@ export function GroupDetail() {
   }
 
   // Send invite modal state
+  const [offerModal, setOfferModal] = useState(false)
+  const [offerSent, setOfferSent] = useState(false)
   const [inviteModal, setInviteModal] = useState(false)
   const [inviteStep, setInviteStep] = useState<'confirm' | 'sending' | 'success' | 'error'>('confirm')
   const [inviteError, setInviteError] = useState<string | null>(null)
@@ -592,6 +595,13 @@ export function GroupDetail() {
                   : 'Loading group…'}
               </Text>
               <Stack gap={8}>
+                {circleData?.status === "DRAFT" && circleData.payoutLogic === "ADMIN_ASSIGNED" && !slotsAreFull && (
+                  <Button size="xs" color="teal" variant="light" onClick={() => {
+                    setOfferSent(false)
+                    setOfferModal(true)
+                  }}>Offer slots</Button>
+                )}
+                {offerSent && <Text role="status" size="sm" c="teal">Slot offer sent.</Text>}
                 {isPending && (
                   <>
                     {!hasOwnMembership && circleData && (
@@ -871,6 +881,21 @@ export function GroupDetail() {
           </Group>
         </Stack>
       </Modal>
+
+      {offerModal && id && circleData && (
+        <SlotOfferModal
+          circleId={id}
+          capacity={circleData.maxSlots}
+          maxPerCustomer={circleData.maxSlotsPerUser ?? 1}
+          occupied={apiMembers.flatMap(member => member.position == null ? [] : [member.position])}
+          onClose={() => setOfferModal(false)}
+          onSent={() => {
+            setOfferModal(false)
+            setOfferSent(true)
+            loadInvites()
+          }}
+        />
+      )}
 
       {/* Send Invite Modal */}
       <Modal
