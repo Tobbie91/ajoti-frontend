@@ -141,7 +141,7 @@ test('an organiser approves only the selected pending slot', async ({ page }) =>
   expect(targets).toEqual(['/api/admin/rosca/family/slots/slot-b/approve'])
 })
 
-test('payout assignments forbid adjacent slots for one customer and send membership IDs', async ({ page }) => {
+test('an organiser assigns three slots in one request without duplicate or adjacent positions', async ({ page }) => {
   await mockRoscaReads(page, { duration: 5 })
   const organiser = { id: 'owner', role: 'CIRCLE_ADMIN', status: 'ACTIVE' }
   await page.addInitScript(user => localStorage.setItem('user', JSON.stringify(user)), organiser)
@@ -149,6 +149,7 @@ test('payout assignments forbid adjacent slots for one customer and send members
   const assignments = [
     { ...multiCircle.members[0], position: 1 },
     { ...multiCircle.members[1], position: 3 },
+    { ...multiCircle.members[1], membershipId: 'slot-c', slotNumber: 3, position: 6 },
     { ...multiCircle.members[0], membershipId: 'slot-other', slotNumber: 1, userId: 'other', name: 'Other Member', position: 2 },
   ]
   const draft = { ...multiCircle, status: 'DRAFT', payoutLogic: 'ADMIN_ASSIGNED', isRequestingUserAdmin: true, members: assignments }
@@ -165,16 +166,25 @@ test('payout assignments forbid adjacent slots for one customer and send members
   await page.goto('/rosca/family?view=manage')
   await page.getByRole('row').filter({ hasText: 'Test Member · Slot 2' }).getByRole('button', { name: 'Assign Position' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Position 2', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Assign', exact: true }).click()
+  const choosePosition = async (slot: number, position: number) => {
+    await dialog.getByRole('textbox', { name: `Slot ${slot} payout position` }).click()
+    await page.getByRole('option', { name: `Position ${position}`, exact: true }).click()
+  }
+  const save = dialog.getByRole('button', { name: 'Save positions' })
+  await choosePosition(2, 1)
+  await save.click()
+  await expect(dialog.getByText(/Use unique payout positions/)).toBeVisible()
+  await choosePosition(2, 5)
+  await save.click()
   await expect(dialog.getByText(/leave a gap between slots/)).toBeVisible()
   expect(writes).toEqual([])
-  await dialog.getByRole('button', { name: 'Position 4', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Assign', exact: true }).click()
-  await expect(dialog.getByText('Position Assigned!')).toBeVisible()
+  await choosePosition(3, 8)
+  await save.click()
+  await expect(dialog.getByText('Positions assigned', { exact: true })).toBeVisible()
   expect(writes).toEqual([{ payoutLogic: 'ADMIN_ASSIGNED', assignments: [
     { userId: 'member', membershipId: 'slot-a', position: 1 },
     { userId: 'other', membershipId: 'slot-other', position: 2 },
-    { userId: 'member', membershipId: 'slot-b', position: 4 },
+    { userId: 'member', membershipId: 'slot-b', position: 5 },
+    { userId: 'member', membershipId: 'slot-c', position: 8 },
   ] }])
 })

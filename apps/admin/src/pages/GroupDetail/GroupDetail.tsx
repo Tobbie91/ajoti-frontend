@@ -313,11 +313,19 @@ export function GroupDetail() {
   const [assignModal, setAssignModal] = useState(false)
   const [assignMember, setAssignMember] = useState<ApiMember | null>(null)
   const [assignPosition, setAssignPosition] = useState('')
+  const [slotPositions, setSlotPositions] = useState<Record<string, string>>({})
   const [assignLoading, setAssignLoading] = useState(false)
   const [assignError, setAssignError] = useState<string | null>(null)
   const [assignSuccess, setAssignSuccess] = useState(false)
   const [existingAssignments, setExistingAssignments] = useState<PayoutAssignment[]>([])
   const [assignReady, setAssignReady] = useState(false)
+  const customerSlots = existingAssignments
+    .filter(item => item.userId === assignMember?.userId)
+    .sort((a, b) => (a.slotNumber ?? 0) - (b.slotNumber ?? 0))
+  const multipleSlots = customerSlots.length > 1
+  const validSlotIds = customerSlots.every(item => item.membershipId) &&
+    new Set(customerSlots.map(item => item.membershipId)).size === customerSlots.length
+  const allPositionsSelected = customerSlots.every(item => item.membershipId && slotPositions[item.membershipId])
 
   function openAssignModal(member: ApiMember) {
     if (circleData?.status !== 'DRAFT') return
@@ -325,6 +333,7 @@ export function GroupDetail() {
     setAssignReady(false)
     setAssignMember(member)
     setAssignPosition('')
+    setSlotPositions({})
     setAssignError(null)
     setAssignSuccess(false)
     setAssignModal(true)
@@ -332,7 +341,13 @@ export function GroupDetail() {
     if (id) {
       getPayoutConfig(id)
         .then((cfg) => {
-          setExistingAssignments(cfg.assignments ?? [])
+          const assignments = cfg.assignments ?? []
+          setExistingAssignments(assignments)
+          setSlotPositions(Object.fromEntries(assignments.flatMap(item =>
+            item.userId === member.userId && item.membershipId && item.position != null
+              ? [[item.membershipId, String(item.position)]]
+              : [],
+          )))
           setAssignReady(true)
         })
         .catch(() => setAssignError('Unable to load the current payout assignments.'))
@@ -340,10 +355,12 @@ export function GroupDetail() {
   }
 
   async function handleAssignPosition() {
-    if (!id || !assignMember || !assignReady || circleData?.status !== 'DRAFT') return
+    if (!id || !assignMember || !assignReady || assignLoading || circleData?.status !== 'DRAFT') return
+    const isValidPosition = (position: number) =>
+      Number.isInteger(position) && position >= 1 && position <= circleData.maxSlots
     const pos = Number(assignPosition)
-    if (!Number.isInteger(pos) || pos < 1 || pos > circleData.maxSlots) {
-      setAssignError('Choose a valid payout position.')
+    if (multipleSlots ? !validSlotIds || !customerSlots.every(item => isValidPosition(Number(slotPositions[item.membershipId!]))) : !isValidPosition(pos)) {
+      setAssignError('Choose a valid payout position for each slot.')
       return
     }
     const matchingSlots = existingAssignments.filter((item) =>
@@ -354,7 +371,9 @@ export function GroupDetail() {
     }
     const [selected] = matchingSlots
     const assignments = existingAssignments.flatMap((item) => {
-      const position = item === selected ? pos : item.position === pos ? selected.position : item.position
+      const position = multipleSlots
+        ? item.userId === assignMember.userId ? Number(slotPositions[item.membershipId!]) : item.position
+        : item === selected ? pos : item.position === pos ? selected.position : item.position
       return position == null ? [] : [{ userId: item.userId, membershipId: item.membershipId, position }]
     }).sort((a, b) => a.position - b.position)
     if (assignments.some((item, index) => index > 0 &&
@@ -363,7 +382,7 @@ export function GroupDetail() {
       setAssignError('Use unique payout positions and leave a gap between slots belonging to the same customer.')
       return
     }
-    if (selected.position == null && existingAssignments.some((item) => item.position === pos)) {
+    if (!multipleSlots && selected.position == null && existingAssignments.some((item) => item.position === pos)) {
       setAssignError('Choose an unassigned position for this slot.')
       return
     }
@@ -1257,17 +1276,17 @@ export function GroupDetail() {
                 <IconCheck size={28} color="white" strokeWidth={3} />
               </div>
             </div>
-            <Text fw={700} fz="lg" ta="center">Position Assigned!</Text>
-            <Text fz="sm" c="dimmed" ta="center">{assignMember?.name} has been assigned position {assignPosition}.</Text>
+            <Text fw={700} fz="lg" ta="center">{multipleSlots ? "Positions assigned" : "Position Assigned!"}</Text>
+            <Text fz="sm" c="dimmed" ta="center">{multipleSlots ? `${assignMember?.name} has been assigned positions ${customerSlots.map(slot => slotPositions[slot.membershipId!]).join(", ")}.` : `${assignMember?.name} has been assigned position ${assignPosition}.`}</Text>
           </Stack>
         ) : (
           <Stack gap="lg">
             <Group justify="space-between" align="center">
-              <Text fw={700} fz="lg">Assign Payout Position</Text>
+              <Text fw={700} fz="lg">{multipleSlots ? "Assign payout positions" : "Assign Payout Position"}</Text>
               <IconX size={20} stroke={1.5} color="#868e96" style={{ cursor: 'pointer' }} onClick={() => setAssignModal(false)} />
             </Group>
             <Text fz="sm" c="dimmed">
-              Assign a payout slot position to <strong>{assignMember?.name}{assignMember?.slotNumber != null ? ` · Slot ${assignMember.slotNumber}` : ""}</strong>. This determines when they receive the group payout.
+              Choose {multipleSlots ? "a payout position for each slot held by" : "a payout position for"} <strong>{assignMember?.name}{!multipleSlots && assignMember?.slotNumber != null ? ` · Slot ${assignMember.slotNumber}` : ""}</strong>.
             </Text>
             {existingAssignments.length > 0 && (
               <Paper p="sm" radius="md" style={{ background: '#f8f9fa', border: '1px solid #e9ecef' }}>
@@ -1294,8 +1313,34 @@ export function GroupDetail() {
                 </Stack>
               </Paper>
             )}
-            {(() => {
-              const totalSlots = assignReady ? (circleData?.maxSlots ?? 0) : 0
+            {!assignReady ? (
+              !assignError && <Text role="status" size="sm">Loading payout positions…</Text>
+            ) : multipleSlots ? (
+              validSlotIds ? (
+                <Stack gap="sm">
+                  {customerSlots.map((slot, index) => (
+                    <Select
+                      key={slot.membershipId}
+                      label={`Slot ${slot.slotNumber ?? index + 1} payout position`}
+                      placeholder="Choose a position"
+                      value={slotPositions[slot.membershipId!] ?? null}
+                      onChange={(value) => {
+                        setSlotPositions(previous => ({ ...previous, [slot.membershipId!]: value ?? '' }))
+                        setAssignError(null)
+                      }}
+                      data={Array.from({ length: circleData?.maxSlots ?? 0 }, (_, position) => ({
+                        value: String(position + 1),
+                        label: `Position ${position + 1}`,
+                        disabled: existingAssignments.some(item =>
+                          item.userId !== assignMember?.userId && item.position === position + 1),
+                      }))}
+                      disabled={assignLoading}
+                    />
+                  ))}
+                </Stack>
+              ) : <Text role="alert" size="sm" c="red">One or more slots could not be identified. Reopen the dialog to reload the assignments.</Text>
+            ) : (() => {
+              const totalSlots = circleData?.maxSlots ?? 0
               const paidPositions = new Set(
                 (memberProgress?.members ?? []).filter(member => member.payoutStatus === 'PAID').map(member => member.payoutPosition).filter(position => position != null)
               )
@@ -1346,10 +1391,10 @@ export function GroupDetail() {
                 flex={1}
                 style={{ background: PRIMARY }}
                 loading={assignLoading}
-                disabled={!assignReady || !assignPosition.trim()}
+                disabled={!assignReady || (multipleSlots ? !validSlotIds || !allPositionsSelected : !assignPosition.trim())}
                 onClick={handleAssignPosition}
               >
-                Assign
+                {multipleSlots ? "Save positions" : "Assign"}
               </Button>
             </Group>
           </Stack>
