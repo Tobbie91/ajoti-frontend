@@ -1,3 +1,4 @@
+import { GroupTableField } from './GroupTableField'
 import { formatKobo } from "@/utils/kobo";
 import { useEffect, useState } from 'react'
 import { getCircleEarlyPayouts, type CircleEarlyPayout } from '@/utils/api/rosca'
@@ -97,20 +98,20 @@ export function GroupPayoutsTab({
             <Loader size="sm" color={PRIMARY} />
           </Group>
         ) : (
-          <div style={{ overflowX: 'auto' }}><Table verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
-            <Table.Thead>
-              <Table.Tr style={{ background: PRIMARY }}>
-                <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Cycle</Table.Th>
-                <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Recipient</Table.Th>
-                <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Amount paid out</Table.Th>
-                <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Settlement status</Table.Th>
-                <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Date</Table.Th>
+          <div style={{ overflowX: 'auto' }}><Table role="table" className="manage-group-table" verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
+            <Table.Thead role="rowgroup">
+              <Table.Tr role="row" style={{ background: PRIMARY }}>
+                <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Cycle</Table.Th>
+                <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Recipient</Table.Th>
+                <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Amount paid out</Table.Th>
+                <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Settlement status</Table.Th>
+                <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Date</Table.Th>
               </Table.Tr>
             </Table.Thead>
-            <Table.Tbody>
+            <Table.Tbody role="rowgroup">
               {payouts.length === 0 && (
-                <Table.Tr>
-                  <Table.Td colSpan={5}>
+                <Table.Tr role="row">
+                  <Table.Td role="cell" colSpan={5}>
                     <Text c="dimmed" ta="center" py="xl" fz="sm">No payouts found for this circle</Text>
                   </Table.Td>
                 </Table.Tr>
@@ -121,33 +122,29 @@ export function GroupPayoutsTab({
                 const recipient = p.recipientName ?? 'Unassigned'
                 const amountNaira = p.amountPaidOut == null ? 'Not settled' : formatKobo(p.amountPaidOut)
                 return (
-                  <Table.Tr key={p.cycleNumber}>
-                    <Table.Td><Text fz="sm" fw={500}>{cycleNumber != null ? `Cycle ${cycleNumber}` : '-'}</Text></Table.Td>
-                    <Table.Td>
+                  <Table.Tr role="row" key={p.cycleNumber}>
+                    <Table.Td role="cell"><Text fz="sm" fw={500}>{cycleNumber != null ? `Cycle ${cycleNumber}` : '-'}</Text></Table.Td>
+                    <GroupTableField label="Recipient">
                       <Group gap="sm" align="center">
                         <Avatar size={28} radius="xl" color="gray">{(recipient || '?').charAt(0)}</Avatar>
                         <Text fz="sm">{recipient}</Text>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
+                      </Group></GroupTableField>
+                    <GroupTableField label="Amount paid out">
                       <Text fz="sm" fw={600}>
                         {amountNaira}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
+                      </Text></GroupTableField>
+                    <GroupTableField label="Settlement status">
                       <Badge
                         size="sm"
                         radius="sm"
                         color={settlement.color}
                       >
                         {settlement.label}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
+                      </Badge></GroupTableField>
+                    <GroupTableField label="Date">
                       <Text fz="sm" c="dimmed">
                         {p.processedAt ? new Date(p.processedAt).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' }) : 'Not processed'}
-                      </Text>
-                    </Table.Td>
+                      </Text></GroupTableField>
 
                   </Table.Tr>
                 )

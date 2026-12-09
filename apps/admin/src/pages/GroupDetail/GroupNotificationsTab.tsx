@@ -1,3 +1,4 @@
+import { GroupTableField } from './GroupTableField'
 import { useState, useEffect } from 'react'
 import { Stack, Text, Box, Group, Button, Paper, Badge, Textarea, Table, Avatar, Modal, Loader } from '@mantine/core'
 import { IconCheck } from '@tabler/icons-react'
@@ -233,20 +234,20 @@ export function GroupNotificationsTab({ circleId, members }: { circleId: string;
           </Box>
           {progressLoading && <Loader size="xs" color={PRIMARY} />}
         </Group>
-        <div style={{ overflowX: 'auto' }}><Table verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 480 }}>
-          <Table.Thead>
-            <Table.Tr style={{ background: '#f8f9fa' }}>
-              <Table.Th style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Member</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Rounds Paid</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Late Payments</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Payout Position</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Payout Status</Table.Th>
+        <div style={{ overflowX: 'auto' }}><Table role="table" className="manage-group-table" verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 480 }}>
+          <Table.Thead role="rowgroup">
+            <Table.Tr role="row" style={{ background: '#f8f9fa' }}>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Member</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Rounds Paid</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Late Payments</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Payout Position</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 12, color: '#495057' }}>Payout Status</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody role="rowgroup">
             {progress.length === 0 && !progressLoading && (
-              <Table.Tr>
-                <Table.Td colSpan={5}>
+              <Table.Tr role="row">
+                <Table.Td role="cell" colSpan={5}>
                   <Text c="dimmed" ta="center" py="xl" fz="sm">No progress data available</Text>
                 </Table.Td>
               </Table.Tr>
@@ -255,23 +256,20 @@ export function GroupNotificationsTab({ circleId, members }: { circleId: string;
               const isPaid = (p.status ?? '').toUpperCase() === 'PAID'
               const hasMissed = Number(p.missedPayments ?? 0) > 0
               return (
-                <Table.Tr key={p.userId}>
-                  <Table.Td>
+                <Table.Tr role="row" key={p.userId}>
+                  <Table.Td role="cell">
                     <Group gap="sm" align="center">
                       <Avatar size={28} radius="xl" color="gray">{(p.name || '?').charAt(0)}</Avatar>
                       <Text fz="sm" fw={500}>{p.name}</Text>
                     </Group>
                   </Table.Td>
-                  <Table.Td>
-                    <Text fz="sm">{p.roundsPaid ?? 0} / {p.totalRounds ?? '-'}</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text fz="sm" c={hasMissed ? 'red' : 'dimmed'}>{p.missedPayments ?? 0}</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text fz="sm" c="dimmed">#{p.payoutPosition ?? '-'}</Text>
-                  </Table.Td>
-                  <Table.Td>
+                  <GroupTableField label="Rounds paid">
+                    <Text fz="sm">{p.roundsPaid ?? 0} / {p.totalRounds ?? '-'}</Text></GroupTableField>
+                  <GroupTableField label="Late payments">
+                    <Text fz="sm" c={hasMissed ? 'red' : 'dimmed'}>{p.missedPayments ?? 0}</Text></GroupTableField>
+                  <GroupTableField label="Payout position">
+                    <Text fz="sm" c="dimmed">#{p.payoutPosition ?? '-'}</Text></GroupTableField>
+                  <GroupTableField label="Payout status">
                     <Badge
                       size="sm"
                       radius="sm"
@@ -283,8 +281,7 @@ export function GroupNotificationsTab({ circleId, members }: { circleId: string;
                       }}
                     >
                       {isPaid ? 'Paid Out' : 'Upcoming'}
-                    </Badge>
-                  </Table.Td>
+                    </Badge></GroupTableField>
                 </Table.Tr>
               )
             })}
@@ -308,19 +305,19 @@ export function GroupNotificationsTab({ circleId, members }: { circleId: string;
           )}
         </Group>
 
-        <div style={{ overflowX: 'auto' }}><Table verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 480 }}>
-          <Table.Thead>
-            <Table.Tr style={{ background: '#f8f9fa' }}>
-              <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Member</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Rating</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Comment</Table.Th>
-              <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Action</Table.Th>
+        <div style={{ overflowX: 'auto' }}><Table role="table" className="manage-group-table" verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 480 }}>
+          <Table.Thead role="rowgroup">
+            <Table.Tr role="row" style={{ background: '#f8f9fa' }}>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Member</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Rating</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Comment</Table.Th>
+              <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Action</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody role="rowgroup">
             {activeMembers.length === 0 && (
-              <Table.Tr>
-                <Table.Td colSpan={4}>
+              <Table.Tr role="row">
+                <Table.Td role="cell" colSpan={4}>
                   <Text c="dimmed" ta="center" py="xl" fz="sm">No active members to review</Text>
                 </Table.Td>
               </Table.Tr>
@@ -328,14 +325,14 @@ export function GroupNotificationsTab({ circleId, members }: { circleId: string;
             {activeMembers.map((m) => {
               const review = reviews.find((r) => r.userId === m.userId)
               return (
-                <Table.Tr key={m.userId}>
-                  <Table.Td>
+                <Table.Tr role="row" key={m.userId}>
+                  <Table.Td role="cell">
                     <Group gap="sm" align="center">
                       <Avatar size={28} radius="xl" color="gray">{(m.name || '?').charAt(0)}</Avatar>
                       <Text fz="sm" fw={500}>{m.name}</Text>
                     </Group>
                   </Table.Td>
-                  <Table.Td>
+                  <GroupTableField label="Rating">
                     {review ? (
                       <Group gap={2}>
                         {[1,2,3,4,5].map((s) => (
@@ -344,12 +341,10 @@ export function GroupNotificationsTab({ circleId, members }: { circleId: string;
                       </Group>
                     ) : (
                       <Text fz="xs" c="dimmed">-</Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Text fz="sm" c="dimmed">{review?.comment || '-'}</Text>
-                  </Table.Td>
-                  <Table.Td>
+                    )}</GroupTableField>
+                  <GroupTableField label="Comment">
+                    <Text fz="sm" c="dimmed">{review?.comment || '-'}</Text></GroupTableField>
+                  <Table.Td role="cell">
                     <Button
                       variant="subtle"
                       size="xs"

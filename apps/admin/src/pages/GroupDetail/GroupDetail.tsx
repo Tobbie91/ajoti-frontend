@@ -1,3 +1,4 @@
+import './GroupDetail.css'
 import { SlotOfferModal } from "./SlotOfferModal";
 import { getSharedProgress, type SharedProgress } from '@/utils/api/shared-circle'
 import { contributionDeadline, followingWatPayout, watCutoffTime } from '@/utils/deadline-extension'
@@ -688,6 +689,7 @@ export function GroupDetail() {
         <Paper
           p="md"
           radius="md"
+          className="manage-group-ready"
           style={{ background: '#f0fdf4', border: '1.5px solid #86efac', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}
         >
           <Group gap="sm">
@@ -745,12 +747,12 @@ export function GroupDetail() {
           tab: { fontWeight: 500, fontSize: 14, paddingBottom: 12 },
         }}
       >
-        <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
-          <Tabs.Tab value="members" style={{ whiteSpace: 'nowrap' }}>Member Management</Tabs.Tab>
-          <Tabs.Tab value="payments" style={{ whiteSpace: 'nowrap' }}>Payment Oversight</Tabs.Tab>
-          <Tabs.Tab value="progress" style={{ whiteSpace: 'nowrap' }}>Notifications & Reviews</Tabs.Tab>
-          <Tabs.Tab value="payouts" style={{ whiteSpace: 'nowrap' }}>Payouts</Tabs.Tab>
-          <Tabs.Tab value="contributions" style={{ whiteSpace: 'nowrap' }}>Contributions</Tabs.Tab>
+        <Tabs.List className="manage-group-tabs" aria-label="Manage group sections">
+          <Tabs.Tab value="members">Member Management</Tabs.Tab>
+          <Tabs.Tab value="payments">Payment Oversight</Tabs.Tab>
+          <Tabs.Tab value="progress">Notifications & Reviews</Tabs.Tab>
+          <Tabs.Tab value="payouts">Payouts</Tabs.Tab>
+          <Tabs.Tab value="contributions">Contributions</Tabs.Tab>
         </Tabs.List>
 
         {/* Member Management Tab */}

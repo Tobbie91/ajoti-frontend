@@ -1,3 +1,4 @@
+import { GroupTableField } from './GroupTableField'
 import { formatKobo, kobo } from '@/utils/kobo'
 import { Stack, Paper, SimpleGrid, Box, Text, Button, Table, Group } from '@mantine/core'
 import type { RoscaCircle, Payout } from '@/utils/api'
@@ -99,21 +100,21 @@ export function GroupHistoryTab({ payouts, onViewPayouts }: { payouts: Payout[];
       </Group>
 
       <div style={{ overflowX: 'auto' }}>
-        <Table verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
-          <Table.Thead>
-            <Table.Tr style={{ background: PRIMARY }}>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Cycle</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Recipient</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Amount paid out</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Settlement status</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Date</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Action</Table.Th>
+        <Table role="table" className="manage-group-table" verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
+          <Table.Thead role="rowgroup">
+            <Table.Tr role="row" style={{ background: PRIMARY }}>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Cycle</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Recipient</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Amount paid out</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Settlement status</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Date</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Action</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody role="rowgroup">
             {sortedPayouts.length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={6}>
+              <Table.Tr role="row">
+                <Table.Td role="cell" colSpan={6}>
                   <Text fz="sm" c="dimmed" ta="center" py="md">No completed cycles yet</Text>
                 </Table.Td>
               </Table.Tr>
@@ -121,17 +122,16 @@ export function GroupHistoryTab({ payouts, onViewPayouts }: { payouts: Payout[];
               sortedPayouts.map((p) => {
                 const settlement = payoutSettlementDisplay(p.settlementStatus, p.amountPaidOut, p.status)
                 return (
-                <Table.Tr key={p.cycleNumber}>
-                  <Table.Td><Text fz="sm">Cycle {p.cycleNumber}</Text></Table.Td>
-                  <Table.Td>
+                <Table.Tr role="row" key={p.cycleNumber}>
+                  <Table.Td role="cell"><Text fz="sm">Cycle {p.cycleNumber}</Text></Table.Td>
+                  <GroupTableField label="Recipient">
                     <Text fz="sm">
                       {p.recipientName ?? 'Unassigned'}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td><Text fz="sm">{p.amountPaidOut == null ? 'Not settled' : formatKobo(p.amountPaidOut)}</Text></Table.Td>
-                  <Table.Td><Text fz="sm" c={settlement.color}>{settlement.label}</Text></Table.Td>
-                  <Table.Td><Text fz="sm">{formatMonthYear(p.payoutDate ?? p.processedAt)}</Text></Table.Td>
-                  <Table.Td>
+                    </Text></GroupTableField>
+                  <GroupTableField label="Amount paid out"><Text fz="sm">{p.amountPaidOut == null ? 'Not settled' : formatKobo(p.amountPaidOut)}</Text></GroupTableField>
+                  <GroupTableField label="Settlement status"><Text fz="sm" c={settlement.color}>{settlement.label}</Text></GroupTableField>
+                  <GroupTableField label="Date"><Text fz="sm">{formatMonthYear(p.payoutDate ?? p.processedAt)}</Text></GroupTableField>
+                  <Table.Td role="cell">
                     <Button
                       variant="outline"
                       size="xs"

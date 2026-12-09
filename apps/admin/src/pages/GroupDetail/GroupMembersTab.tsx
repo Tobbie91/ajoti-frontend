@@ -1,3 +1,4 @@
+import { GroupTableField } from './GroupTableField'
 import type { SharedProgress } from '@/utils/api/shared-circle'
 import { Stack, Group, Paper, Text, TextInput, Select, Button, RingProgress, Table, Avatar, Badge, Loader } from '@mantine/core'
 import { IconChevronDown, IconSearch, IconRefresh } from '@tabler/icons-react'
@@ -154,20 +155,20 @@ export function GroupMembersTab({
           />
         </Group>
 
-        <div style={{ overflowX: 'auto' }}><Table verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
-          <Table.Thead>
-            <Table.Tr style={{ background: PRIMARY }}>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Name</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Position</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Status</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Joined</Table.Th>
-              <Table.Th style={{ color: 'white', fontWeight: 600, fontSize: 13 }}></Table.Th>
+        <div style={{ overflowX: 'auto' }}><Table role="table" className="manage-group-table" verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
+          <Table.Thead role="rowgroup">
+            <Table.Tr role="row" style={{ background: PRIMARY }}>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Name</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Position</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Status</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}>Joined</Table.Th>
+              <Table.Th role="columnheader" style={{ color: 'white', fontWeight: 600, fontSize: 13 }}></Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          <Table.Tbody role="rowgroup">
             {filteredMembers.length === 0 && (
-              <Table.Tr>
-                <Table.Td colSpan={5}>
+              <Table.Tr role="row">
+                <Table.Td role="cell" colSpan={5}>
                   <Text c="dimmed" ta="center" py="xl" fz="sm">
                     {memberSearch ? 'No members match your search' : 'No members have joined this group yet'}
                   </Text>
@@ -179,8 +180,8 @@ export function GroupMembersTab({
               const hasPayout = progress?.payoutStatus === 'PAID'
               const positionLocked = !canAssignPositions || hasPayout
               return (
-              <Table.Tr key={member.membershipId ?? member.userId}>
-                <Table.Td>
+              <Table.Tr role="row" key={member.membershipId ?? member.userId}>
+                <Table.Td role="cell">
                   <Group gap="sm" align="center">
                     <Avatar src={member.avatarUrl || undefined} size={32} radius="xl" color="gray">
                       {member.name.charAt(0)}
@@ -188,12 +189,11 @@ export function GroupMembersTab({
                     <Text fz="sm" fw={500}>{member.name}{member.slotNumber != null ? ` · Slot ${member.slotNumber}` : ""}</Text>
                   </Group>
                 </Table.Td>
-                <Table.Td style={{ minWidth: 180 }}>
+                <GroupTableField label="Payout position" style={{ minWidth: 180 }}>
                   <Text fz="xs" c="dimmed">
                     Position: {member.position ?? 'Not assigned'}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
+                  </Text></GroupTableField>
+                <GroupTableField label="Status">
                   <Badge
                     size="sm"
                     radius="sm"
@@ -205,14 +205,12 @@ export function GroupMembersTab({
                     }}
                   >
                     {member.status}
-                  </Badge>
-                </Table.Td>
-                <Table.Td>
+                  </Badge></GroupTableField>
+                <GroupTableField label="Joined">
                   <Text fz="sm">
                     {new Date(member.joinedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
+                  </Text></GroupTableField>
+                <Table.Td role="cell">
                   <Button
                     variant="outline"
                     size="xs"
@@ -248,35 +246,35 @@ export function GroupMembersTab({
               Refresh
             </Button>
           </Group>
-          <div style={{ overflowX: 'auto' }}><Table verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
-            <Table.Thead>
-              <Table.Tr style={{ background: '#f8f9fa' }}>
-                <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Name / Contact</Table.Th>
-                <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Status</Table.Th>
-                <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Sent</Table.Th>
-                <Table.Th style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}></Table.Th>
+          <div style={{ overflowX: 'auto' }}><Table role="table" className="manage-group-table" verticalSpacing="sm" horizontalSpacing="lg" style={{ minWidth: 560 }}>
+            <Table.Thead role="rowgroup">
+              <Table.Tr role="row" style={{ background: '#f8f9fa' }}>
+                <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Name / Contact</Table.Th>
+                <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Status</Table.Th>
+                <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}>Sent</Table.Th>
+                <Table.Th role="columnheader" style={{ fontWeight: 600, fontSize: 13, color: '#495057' }}></Table.Th>
               </Table.Tr>
             </Table.Thead>
-            <Table.Tbody>
+            <Table.Tbody role="rowgroup">
               {invitesLoading ? (
-                <Table.Tr>
-                  <Table.Td colSpan={4} style={{ textAlign: 'center', padding: '20px 0' }}>
+                <Table.Tr role="row">
+                  <Table.Td role="cell" colSpan={4} style={{ textAlign: 'center', padding: '20px 0' }}>
                     <Loader size="sm" color={PRIMARY} />
                   </Table.Td>
                 </Table.Tr>
               ) : invites.length === 0 ? (
-                <Table.Tr>
-                  <Table.Td colSpan={4}>
+                <Table.Tr role="row">
+                  <Table.Td role="cell" colSpan={4}>
                     <Text c="dimmed" ta="center" py="lg" fz="sm">No invites sent yet</Text>
                   </Table.Td>
                 </Table.Tr>
               ) : invites.map((inv) => (
-                <Table.Tr key={inv.id}>
-                  <Table.Td>
+                <Table.Tr role="row" key={inv.id}>
+                  <Table.Td role="cell">
                     <Text fz="sm" fw={500}>{inv.name || '-'}</Text>
                     <Text fz="xs" c="dimmed">{inv.email || inv.phone || ''}</Text>
                   </Table.Td>
-                  <Table.Td>
+                  <GroupTableField label="Status">
                     <Badge
                       size="sm"
                       radius="sm"
@@ -288,14 +286,12 @@ export function GroupMembersTab({
                       }}
                     >
                       {inv.status}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
+                    </Badge></GroupTableField>
+                  <GroupTableField label="Sent">
                     <Text fz="sm" c="dimmed">
                       {new Date(inv.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
+                    </Text></GroupTableField>
+                  <Table.Td role="cell">
                     {inv.status === 'PENDING' && (
                       <Button
                         variant="outline"

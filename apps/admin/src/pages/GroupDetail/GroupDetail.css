@@ -1,0 +1,105 @@
+.manage-group-tabs {
+  flex-wrap: wrap;
+}
+
+.manage-group-cell-label {
+  display: none;
+}
+
+@media (max-width: 48em) {
+  .manage-group-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .manage-group-tabs::before {
+    display: none;
+  }
+
+  .manage-group-tabs > [role='tab'] {
+    min-height: 44px;
+    margin: 0;
+    padding: 0.625rem;
+    border: 1px solid var(--mantine-color-gray-3);
+    border-radius: var(--mantine-radius-md);
+    background: var(--mantine-color-body);
+    color: var(--mantine-color-text);
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .manage-group-tabs > [aria-selected='true'] {
+    background: #e5f4ee;
+    color: #164c3a;
+    border-color: #286851;
+    font-weight: 600;
+  }
+
+  .manage-group-ready {
+    flex-wrap: wrap;
+  }
+
+  .manage-group-table {
+    display: block;
+    min-width: 0 !important;
+  }
+
+  .manage-group-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .manage-group-table tbody {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .manage-group-table tbody tr {
+    display: block;
+    min-width: 0;
+    border: 1px solid var(--mantine-color-gray-3);
+    border-radius: var(--mantine-radius-md);
+  }
+
+  .manage-group-table tbody td {
+    display: block;
+    min-width: 0 !important;
+    padding: 0.5rem 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .manage-group-table tbody td.manage-group-field {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0.5rem;
+    align-items: start;
+  }
+
+  .manage-group-cell-label {
+    display: block;
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+  }
+
+  .manage-group-table tbody td:first-child:not([colspan]) {
+    padding-top: 0.75rem;
+    background: var(--mantine-color-gray-0);
+    border-radius: var(--mantine-radius-md) var(--mantine-radius-md) 0 0;
+    font-weight: 600;
+  }
+
+  .manage-group-table tbody td:last-child {
+    padding-bottom: 0.75rem;
+  }
+
+  .manage-group-table td button {
+    max-width: 100%;
+  }
+}

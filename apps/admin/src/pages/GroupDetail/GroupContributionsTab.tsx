@@ -1,3 +1,4 @@
+import { GroupTableField } from './GroupTableField'
 import { useEffect, useState } from 'react'
 import { Alert, Button, Loader, Paper, Select, Stack, Table, Text } from '@mantine/core'
 import { getAllCircleContributions, getRoscaSchedules, type Contribution, type RoscaSchedule } from '@/utils/api'
@@ -31,9 +32,9 @@ export function GroupContributionsTab({ circleId, isActive }: { circleId: string
     {scheduleError && <Alert color="red">Unable to load historical cycle selection. Refresh to try again.</Alert>}
     <Select label="Contribution history cycle" placeholder="Current cycle" clearable value={cycle} onChange={setCycle} data={schedules.filter(item => item.cycleNumber != null).map(item => ({ value: String(item.cycleNumber), label: `Cycle ${item.cycleNumber}` }))} />
     {error ? <Alert role="alert" color="red">Unable to load contribution history. Refresh to try again.</Alert> : rows === null ? <Loader aria-label="Loading contribution history" /> : rows.length === 0 ? <Text>No recorded contributions for this cycle.</Text> :
-      <Table.ScrollContainer minWidth={480}><Table><Table.Thead><Table.Tr>{['Member', 'Cycle', 'Amount received', 'Paid at'].map(label => <Table.Th key={label}>{label}</Table.Th>)}</Table.Tr></Table.Thead>
-        <Table.Tbody>{rows.map((row, index) => <Table.Tr key={index}><Table.Td>{row.memberName}</Table.Td><Table.Td>Cycle {row.cycleNumber}</Table.Td><Table.Td>{formatKobo(row.amount)}</Table.Td><Table.Td>{watDate(row.paidAt)}</Table.Td></Table.Tr>)}</Table.Tbody>
-      </Table></Table.ScrollContainer>}
+      <div style={{ overflowX: 'auto' }}><Table role="table" className="manage-group-table" style={{ minWidth: 480 }}><Table.Thead role="rowgroup"><Table.Tr role="row">{['Member', 'Cycle', 'Amount received', 'Paid at'].map(label => <Table.Th role="columnheader" key={label}>{label}</Table.Th>)}</Table.Tr></Table.Thead>
+        <Table.Tbody role="rowgroup">{rows.map((row, index) => <Table.Tr role="row" key={index}><Table.Td role="cell">{row.memberName}</Table.Td><GroupTableField label="Cycle">Cycle {row.cycleNumber}</GroupTableField><GroupTableField label="Amount received">{formatKobo(row.amount)}</GroupTableField><GroupTableField label="Paid at">{watDate(row.paidAt)}</GroupTableField></Table.Tr>)}</Table.Tbody>
+      </Table></div>}
     <Text size="xs" c="dimmed">Recorded payments only. Personal penalties, collateral and debt information are private.</Text>
   </Stack></Paper>
 }
