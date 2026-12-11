@@ -282,9 +282,9 @@ export function RoscaGroups() {
                 </div>
                 <div className="flex gap-2">
                   <Button
-                    variant="subtle"
-                    size="xs"
-                    style={{ color: PRIMARY, flex: 1 }}
+                    size="sm"
+                    radius="md"
+                    style={{ background: PRIMARY, flex: 1 }}
                     onClick={() => navigate(`/rosca/groups/${group.id}`)}
                   >
                     Manage
@@ -368,9 +368,9 @@ export function RoscaGroups() {
                     <Table.Td>
                       <Group gap={6} wrap="nowrap">
                         <Button
-                          variant="subtle"
                           size="xs"
-                          style={{ color: PRIMARY }}
+                          radius="md"
+                          style={{ background: PRIMARY }}
                           onClick={() => navigate(`/rosca/groups/${group.id}`)}
                         >
                           Manage

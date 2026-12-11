@@ -17,6 +17,17 @@ test('organisers can open every manage section and read member cards without hor
     await page.route(endpoint, route => route.fulfill({ json: { data: draft } }))
   }
 
+  await page.route('**/api/admin/rosca/family/contributions?round=1', route => route.fulfill({
+    json: { data: {
+      cycleNumber: 1,
+      totalCollected: '5500000',
+      contributions: [
+        { contributionId: 'partial', userId: 'member', memberName: 'First slot', amount: '500000', isLate: true },
+        { contributionId: 'full', userId: 'member', memberName: 'Second slot', amount: '5000000', isLate: false },
+      ],
+    } },
+  }))
+
   await page.goto('/rosca/family?view=manage')
   const tabs = page.getByRole('tablist', { name: 'Manage group sections' })
   const members = tabs.getByRole('tab', { name: 'Member Management' })
@@ -35,6 +46,13 @@ test('organisers can open every manage section and read member cards without hor
     await tab.click()
     await expect(tab).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tabpanel')).toBeVisible()
+    if (name === 'Payment Oversight') {
+      const partial = page.getByRole('row').filter({ hasText: 'First slot' })
+      await expect(partial.getByText('Partially paid', { exact: true })).toBeVisible()
+      await expect(partial.getByText('Late', { exact: true })).toBeVisible()
+      const full = page.getByRole('row').filter({ hasText: 'Second slot' })
+      await expect(full.getByText('Paid', { exact: true })).toBeVisible()
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
     expect(await page.getByRole('tabpanel').locator('.manage-group-table').evaluateAll(tables =>
       tables.every(table => table.scrollWidth <= table.clientWidth + 1),

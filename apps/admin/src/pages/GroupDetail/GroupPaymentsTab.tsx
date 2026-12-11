@@ -1,5 +1,5 @@
 import { GroupTableField } from './GroupTableField'
-import { formatKobo, sumKobo, koboPercent } from '@/utils/kobo'
+import { formatKobo, kobo, sumKobo, koboPercent } from '@/utils/kobo'
 import { useEffect, useState } from 'react'
 import { Stack, Paper, Group, Text, Box, SimpleGrid, Table, Badge, Select, Avatar, Button, Loader } from '@mantine/core'
 import { IconChevronDown } from '@tabler/icons-react'
@@ -17,6 +17,7 @@ const PRIMARY = '#0b6b55'
 interface GroupPaymentsTabProps {
   allowExtensions: boolean
   circleId: string | undefined
+  contributionAmount: number | string
   isActive: boolean
   financialHealth: FinancialHealth | null
   financialHealthLoading: boolean
@@ -26,7 +27,8 @@ interface GroupPaymentsTabProps {
 }
 
 export function GroupPaymentsTab({
-  allowExtensions, circleId, isActive, financialHealth, financialHealthLoading, refreshToken, onExtendDeadline }: GroupPaymentsTabProps) {
+  allowExtensions, circleId, contributionAmount, isActive, financialHealth, financialHealthLoading, refreshToken, onExtendDeadline }: GroupPaymentsTabProps) {
+  const expectedAmount = kobo(contributionAmount)
   const [selectedRound, setSelectedRound] = useState<string | null>('1')
   const [paymentContribs, setPaymentContribs] = useState<AdminContributionsResponse | null>(null)
   const [paymentContribsLoading, setPaymentContribsLoading] = useState(false)
@@ -196,6 +198,11 @@ export function GroupPaymentsTab({
               </Table.Tr>
             ) : (
               (paymentContribs?.contributions ?? []).map((c) => {
+                const paidAmount = kobo(c.amount)
+                const hasAmounts = expectedAmount !== null && expectedAmount > 0n && paidAmount !== null && paidAmount > 0n
+                const isPartial = hasAmounts && paidAmount < expectedAmount
+                const status = isPartial ? 'Partially paid' : !hasAmounts ? 'Unavailable' : c.isLate ? 'Late' : 'Paid'
+                const badgeColor = !hasAmounts ? 'gray' : isPartial || c.isLate ? 'orange' : 'teal'
                 const amountNaira = formatKobo(c.amount)
                 const dateStr = c.paidAt
                   ? new Date(c.paidAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -210,18 +217,11 @@ export function GroupPaymentsTab({
                     </Table.Td>
                     <GroupTableField label="Amount"><Text fz="sm">{amountNaira}</Text></GroupTableField>
                     <GroupTableField label="Status">
-                      <Badge
-                        size="sm"
-                        radius="sm"
-                        style={{
-                          background: c.isLate ? '#fdf3e7' : '#e6f5f1',
-                          color: c.isLate ? '#e67e22' : PRIMARY,
-                          border: 'none',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {c.isLate ? 'Late' : 'Paid'}
-                      </Badge></GroupTableField>
+                      <Group gap={4}>
+                        <Badge size="sm" radius="sm" variant="light" color={badgeColor}>{status}</Badge>
+                        {isPartial && c.isLate && <Badge size="sm" radius="sm" variant="light" color="orange">Late</Badge>}
+                      </Group>
+                    </GroupTableField>
                     <GroupTableField label="Payout method"><Text fz="sm">Wallet</Text></GroupTableField>
                     <GroupTableField label="Date & time"><Text fz="sm">{dateStr}</Text></GroupTableField>
                   </Table.Tr>

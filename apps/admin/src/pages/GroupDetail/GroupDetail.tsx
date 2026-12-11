@@ -786,6 +786,7 @@ export function GroupDetail() {
         <Tabs.Panel value="payments" pt="lg">
           <GroupPaymentsTab
             circleId={id}
+            contributionAmount={circleData.contributionAmount}
             isActive={activeTab === 'payments'}
             allowExtensions={groupStatus === "ACTIVE"}
             financialHealth={financialHealth}
