@@ -59,6 +59,7 @@ test('staff loads evidence and reloads the submission version after a review con
   await page.route(url => url.pathname.startsWith('/api/'), route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
+    if (path.endsWith('/kyc/member-1')) return route.fulfill({ json: { user: { firstName: 'Ada', lastName: 'Okeke' } } })
     if (path.startsWith('/api/superadmin/kyc/documents')) expect(request.headers()['x-auth-scope']).toBe('staff')
     if (path.endsWith('/documents')) return route.fulfill({ json: { page: 1, limit: 20, data: current.status === 'APPROVED' ? [] : [current] } })
     if (path.endsWith('/files/front')) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })
@@ -79,7 +80,10 @@ test('staff loads evidence and reloads the submission version after a review con
     return route.fulfill({ json: { data: staff } })
   })
   await page.goto(`${process.env.KYC_STAFF_E2E_URL}/kyc-approvals/documents`)
+  await expect(page.getByText('Ada Okeke')).toBeVisible()
   await page.getByRole('button', { name: 'Open submission' }).click()
+  await expect(page.getByText('Ada Okeke')).toHaveCount(2)
+  await expect(page.getByText(/member-1/)).toHaveCount(0)
   await expect(page.getByText(/Approval requires successful Mono/)).toBeVisible()
   await page.getByRole('button', { name: 'View Government ID front' }).click()
   await expect(page.getByRole('img', { name: 'Government ID front' })).toHaveJSProperty('naturalWidth', 1)

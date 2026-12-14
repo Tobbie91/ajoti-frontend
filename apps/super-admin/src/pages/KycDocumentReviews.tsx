@@ -9,6 +9,23 @@ export const documentReviewEnabled = kycDocumentsEnabled(BASE_URL, import.meta.e
 const root = '/api/superadmin/kyc/documents'
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request could not be completed.'
 
+function CustomerName({ userId }: { userId?: string }) {
+  const [name, setName] = useState<string>()
+
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    authRequest<{ user?: { firstName?: string; lastName?: string; email?: string } }>(
+      `/api/superadmin/kyc/${encodeURIComponent(userId)}`, { method: 'GET' },
+    ).then(({ user }) => {
+      if (active) setName([user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || user?.email || '')
+    }).catch(() => { if (active) setName('') })
+    return () => { active = false }
+  }, [userId])
+
+  return <strong>{userId && name === undefined ? 'Loading name…' : name || 'Customer name unavailable'}</strong>
+}
+
 function DocumentPreview({ path, label }: { path: string; label: string }) {
   const [preview, setPreview] = useState<{ url: string; pdf: boolean } | null>(null)
   const [error, setError] = useState('')
@@ -188,7 +205,7 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
         {!item ? (!error && <Loader aria-label="Loading submission" />) : (
           <>
             <Text fw={600}>Tier {item.fromLevel} → Tier {item.targetLevel} · {kycDocumentStatuses[item.status]}</Text>
-            <Text size="sm">Customer {item.userId} · Version {item.version}</Text>
+            <Text size="sm"><CustomerName key={item.userId} userId={item.userId} /> · Version {item.version}</Text>
             {item.governmentIdType && <Text size="sm">{governmentIdTypes[item.governmentIdType as keyof typeof governmentIdTypes] ?? item.governmentIdType}</Text>}
             {item.proofOfAddressType && <Text size="sm">{proofOfAddressTypes[item.proofOfAddressType as keyof typeof proofOfAddressTypes] ?? item.proofOfAddressType}</Text>}
             {item.address && <Text size="sm">{[item.address.address, item.address.city, item.address.state, item.address.country].filter(Boolean).join(', ')}</Text>}
@@ -268,7 +285,7 @@ export function KycDocumentReviews() {
           <Group justify="space-between">
             <div>
               <Text fw={600}>Tier {item.fromLevel} → Tier {item.targetLevel} · {kycDocumentStatuses[item.status]}</Text>
-              <Text size="sm">Customer {item.userId} · {new Date(item.createdAt).toLocaleString()}</Text>
+              <Text size="sm"><CustomerName key={item.userId} userId={item.userId} /> · {new Date(item.createdAt).toLocaleString()}</Text>
             </div>
             <Button variant={selected === item.id ? 'filled' : 'light'} onClick={() => setSelected(item.id)}>Open submission</Button>
           </Group>
