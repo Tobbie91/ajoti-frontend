@@ -54,12 +54,14 @@ test('staff loads evidence and reloads the submission version after a review con
   let current = { ...submission, status: 'REVIEW_REQUIRED', providerOutcome: 'successful', providerVerifiedAt: '2026-12-10T10:05:00Z' }
   const staff = { id: 'staff-1', role: 'STAFF', staffRole: 'SUPERADMIN' }
   await page.addInitScript(value => localStorage.setItem('superadmin_user', JSON.stringify(value)), staff)
+  let verified = false
   const versions: number[] = []
   await page.route(url => url.pathname.startsWith('/api/'), route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (path.startsWith('/api/superadmin/kyc/documents')) expect(request.headers()['x-auth-scope']).toBe('staff')
     if (path.endsWith('/documents')) return route.fulfill({ json: { page: 1, limit: 20, data: current.status === 'APPROVED' ? [] : [current] } })
+    if (path.endsWith('/files/front')) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })
     if (path.endsWith('/verification')) return route.fulfill({ json: { data: { name: 'Example Customer' } } })
     if (path.endsWith('/review')) {
       const body = request.postDataJSON()
@@ -73,11 +75,17 @@ test('staff loads evidence and reloads the submission version after a review con
       current = { ...current, status: 'APPROVED', version: 3 }
       return route.fulfill({ json: current })
     }
-    if (path.endsWith('/documents/submission-1')) return route.fulfill({ json: current })
+    if (path.endsWith('/documents/submission-1')) return route.fulfill({ json: verified ? current : submission })
     return route.fulfill({ json: { data: staff } })
   })
   await page.goto(`${process.env.KYC_STAFF_E2E_URL}/kyc-approvals/documents`)
   await page.getByRole('button', { name: 'Open submission' }).click()
+  await expect(page.getByText(/Approval requires successful Mono/)).toBeVisible()
+  await page.getByRole('button', { name: 'View Government ID front' }).click()
+  await expect(page.getByRole('img', { name: 'Government ID front' })).toHaveJSProperty('naturalWidth', 1)
+  verified = true
+  await page.getByRole('button', { name: 'Refresh inbox' }).click()
+  await expect(page.getByText(/Approval requires successful Mono/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Load Mono evidence' }).click()
   await expect(page.getByLabel('Mono evidence')).toContainText('Example Customer')
   const approve = page.getByRole('button', { name: 'Approve', exact: true })

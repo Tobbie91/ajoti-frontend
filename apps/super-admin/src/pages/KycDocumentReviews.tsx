@@ -9,24 +9,63 @@ export const documentReviewEnabled = kycDocumentsEnabled(BASE_URL, import.meta.e
 const root = '/api/superadmin/kyc/documents'
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request could not be completed.'
 
+function DocumentPreview({ path, label }: { path: string; label: string }) {
+  const [preview, setPreview] = useState<{ url: string; pdf: boolean } | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let url: string | undefined
+    async function load() {
+      const response = await fetch(BASE_URL + path, {
+        credentials: 'include', headers: { 'X-Auth-Scope': 'staff' },
+        cache: 'no-store', signal: controller.signal,
+      })
+      if (!response.ok) throw new Error('Cannot open this document. Check your staff session and try again.')
+      const file = await response.blob()
+      if (controller.signal.aborted) return
+      if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type)) {
+        throw new Error('Preview unavailable for this file type. Use Download instead.')
+      }
+      url = URL.createObjectURL(file)
+      setPreview({ url, pdf: file.type === 'application/pdf' })
+    }
+    void load().catch(err => { if (!controller.signal.aborted) setError(errorText(err)) })
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [path])
+
+  if (error) return <Alert color="red">{error}</Alert>
+  if (!preview) return <Loader aria-label="Loading document" />
+  return preview.pdf
+    ? <iframe title={label} src={preview.url} width="100%" height="560" />
+    : <img alt={label} src={preview.url} style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain' }} />
+}
+
 function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void }) {
   const path = `${root}/${encodeURIComponent(id)}`
   const [item, setItem] = useState<KycDocumentSubmission | null>(null)
   const [evidence, setEvidence] = useState<unknown>(null)
+  const [viewing, setViewing] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
 
   const reload = useCallback(async () => {
+    setViewing(null)
     setItem(null)
     setEvidence(null)
-    setItem(await authRequest<KycDocumentSubmission>(path, { method: 'GET' }))
+    const latest = await authRequest<KycDocumentSubmission>(path, { method: 'GET' })
+    setItem(latest)
+    return latest
   }, [path])
 
   useEffect(() => { void reload().catch(err => setError(errorText(err))) }, [reload])
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<unknown>) {
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
@@ -50,14 +89,17 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
           method: 'POST',
           body: JSON.stringify({ decision, expectedVersion: item.version, reason: normalizedReason }),
         })
+        setViewing(null)
         setItem(updated)
         setEvidence(null)
         setReason('')
         onReviewed()
       } catch (err) {
         if (!(err instanceof ApiError) || err.code !== 409) throw err
+        const previousVersion = item.version
         setReason('')
-        await reload()
+        const latest = await reload()
+        if (latest.version === previousVersion) throw err
         setError('The submission changed. The latest version is loaded. Review it before submitting a new decision.')
       }
     })
@@ -81,12 +123,20 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
             {item.governmentIdType === 'PVC_CARD' && <Alert>Mono verifies the customer’s identity. Compare its evidence with the Voter’s ID and review the document separately.</Alert>}
             <Group gap="xs">
               {item.files.map(file => (
-                <Button key={file.id} variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
-                  const { url } = await authRequest<{ url: string }>(`${path}/files/${encodeURIComponent(file.id)}/link`, { method: 'GET' })
-                  openKycDownload(url)
-                })}>Download {kycDocumentFileLabels[file.field] ?? 'document'}</Button>
+                <Group key={file.id} gap="xs">
+                  <Button size="xs" variant="outline" onClick={() => setViewing(viewing === file.id ? null : file.id)}>
+                    {viewing === file.id ? 'Close' : 'View'} {kycDocumentFileLabels[file.field] ?? 'document'}
+                  </Button>
+                  <Button variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
+                    const { url } = await authRequest<{ url: string }>(`${path}/files/${encodeURIComponent(file.id)}/link`, { method: 'GET' })
+                    openKycDownload(url)
+                  })}>Download {kycDocumentFileLabels[file.field] ?? 'document'}</Button>
+                </Group>
               ))}
             </Group>
+            {item.files.filter(file => file.id === viewing).map(file => (
+              <DocumentPreview key={file.id} path={`${path}/files/${encodeURIComponent(file.id)}`} label={kycDocumentFileLabels[file.field] ?? 'Document'} />
+            ))}
             <Group align="center">
               <Text size="sm">Mono verification {item.providerOutcome ?? 'pending'}</Text>
               <Button variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
@@ -103,7 +153,12 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
             {item.reviewReason && <Text size="sm">Review reason · {item.reviewReason}</Text>}
             {canReview && (
               <>
-                <Textarea label="Review reason" description="10–2,000 characters" value={reason} maxLength={2000}
+                {!canApprove && <Alert color="yellow">
+                  {item.status === 'VERIFICATION_FAILED'
+                    ? 'Approval is blocked because Mono verification failed.'
+                    : 'Approval requires successful Mono verification. Reload details after verification completes.'}
+                </Alert>}
+                <Textarea label="Review reason" description={`Required for approval or rejection. ${normalizedReason.length} of 2,000 characters entered (minimum 10).`} value={reason} maxLength={2000}
                   onChange={event => setReason(event.currentTarget.value)} disabled={busy} autosize minRows={3} />
                 <Group>
                   <Button disabled={busy || invalidReason || !canApprove} onClick={() => review('APPROVE')}>Approve</Button>
@@ -123,6 +178,7 @@ export function KycDocumentReviews() {
   const [result, setResult] = useState<KycDocumentPage | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
@@ -142,7 +198,7 @@ export function KycDocumentReviews() {
         <Button component={Link} to="/kyc-approvals" variant="light">Back to KYC Approvals</Button>
       </Group>
       <Group>
-        <Button variant="light" onClick={() => setRevision(value => value + 1)}>Refresh inbox</Button>
+        <Button variant="light" onClick={() => { setRefresh(value => value + 1); setRevision(value => value + 1) }}>Refresh inbox</Button>
         <Button variant="default" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous</Button>
         <Text size="sm">Page {page}</Text>
         <Button variant="default" disabled={!result || result.data.length < result.limit} onClick={() => setPage(value => value + 1)}>Next</Button>
@@ -161,7 +217,7 @@ export function KycDocumentReviews() {
           </Group>
         </Paper>
       ))}
-      {selected && <DocumentReview key={selected} id={selected} onReviewed={() => setRevision(value => value + 1)} />}
+      {selected && <DocumentReview key={`${selected}-${refresh}`} id={selected} onReviewed={() => setRevision(value => value + 1)} />}
     </Stack>
   )
 }
