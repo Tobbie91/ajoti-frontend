@@ -97,10 +97,10 @@ function DocumentFiles({ item }: { item: KycDocumentSubmission }) {
   )
 }
 
-export function CustomerDocuments({ userId, onReviewed, needsDetails, children }: {
+export function CustomerDocuments({ userId, onReviewed, missingDetails, children }: {
   userId: string
   onReviewed: () => void
-  needsDetails: boolean
+  missingDetails: string[]
   children: React.ReactNode
 }) {
   const [item, setItem] = useState<KycDocumentSubmission | null>()
@@ -136,13 +136,62 @@ export function CustomerDocuments({ userId, onReviewed, needsDetails, children }
       {children}
     </>
   )
-  return <DocumentReview id={item.id} userId={userId} needsDetails={needsDetails} onReviewed={onReviewed} />
+  return <DocumentReview id={item.id} userId={userId} missingDetails={missingDetails} onReviewed={onReviewed} />
 }
 
-function DocumentReview({ id, userId, needsDetails, onReviewed }: {
+function MonoEvidence({ evidence }: { evidence: unknown }) {
+  function record(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' ? value as Record<string, unknown> : {}
+  }
+  function text(value: unknown) {
+    return typeof value === 'string' ? value.trim() : ''
+  }
+  function joined(values: unknown) {
+    return Array.isArray(values) ? values.map(text).filter(Boolean).join(', ') : ''
+  }
+
+  const data = record(record(evidence).data ?? evidence)
+  const person = record(data.personal_info)
+  const name = [person.first_name, person.middle_name, person.last_name].map(text).filter(Boolean).join(' ')
+  const dob = new Date(text(person.date_of_birth))
+  const fields = [
+    ['Name on Mono record', name || text(data.name)],
+    ['Date of birth', Number.isNaN(dob.getTime()) ? '' : dob.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' })],
+    ['Email', joined(person.email_addresses)],
+    ['Phone', joined(person.phone_numbers)],
+    ['Gender', text(person.gender)],
+    ['Nationality', text(person.nationality)],
+    ['Residence', joined([person.address_line_1, person.address_line_2, person.lga_of_residence, person.state_of_residence])],
+    ['Place of origin', joined([person.lga_of_origin, person.state_of_origin])],
+    ['Mono record status', text(data.status).replaceAll('_', ' ')],
+    ['On Mono’s blacklist', typeof data.is_blacklisted === 'boolean' ? (data.is_blacklisted ? 'Yes' : 'No') : ''],
+  ]
+  if (Array.isArray(data.identities)) {
+    for (const entry of data.identities) {
+      const identity = record(entry)
+      const type = text(identity.id).toUpperCase()
+      const digits = text(identity.number).replace(/\D/g, '')
+      if (['BVN', 'NIN'].includes(type) && digits.length > 4) fields.push([type, 'Ending in ' + digits.slice(-4)])
+    }
+  }
+
+  return (
+    <Paper component="section" aria-label="Mono evidence" withBorder p="sm" radius="md">
+      <Text fw={600}>Mono identity details</Text>
+      {fields.some(([, value]) => value) ? fields.map(([label, value], index) => value && (
+        <Box key={index} mt="xs" style={{ overflowWrap: 'anywhere' }}>
+          <Text size="xs" c="dimmed">{label}</Text>
+          <Text size="sm">{value}</Text>
+        </Box>
+      )) : <Text size="sm">Mono returned no readable identity details.</Text>}
+    </Paper>
+  )
+}
+
+function DocumentReview({ id, userId, missingDetails, onReviewed }: {
   id: string
   userId?: string
-  needsDetails?: boolean
+  missingDetails?: string[]
   onReviewed: () => void
 }) {
   const [showFiles, setShowFiles] = useState(!userId)
@@ -177,7 +226,7 @@ function DocumentReview({ id, userId, needsDetails, onReviewed }: {
   }
 
   const verified = item?.status === 'REVIEW_REQUIRED' && item.providerOutcome === 'successful' && Boolean(item.providerVerifiedAt)
-  const canApprove = verified && !needsDetails
+  const canApprove = verified && !missingDetails?.length
   const canReview = item && !['APPROVED', 'REJECTED'].includes(item.status)
   const normalizedReason = reason.trim()
   const invalidReason = normalizedReason.length < 10 || normalizedReason.length > 2_000
@@ -227,27 +276,28 @@ function DocumentReview({ id, userId, needsDetails, onReviewed }: {
             </Button>}
             {showFiles && <DocumentFiles key={item.version} item={item} />}
             <Group align="center">
-              <Text size="sm">Mono verification {item.providerOutcome ?? 'pending'}</Text>
+              <Text size="sm">Mono verification {item.providerOutcome?.replaceAll('_', ' ') ?? 'pending'}</Text>
               <Button variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
                 setEvidence(null)
                 setEvidence(await authRequest<unknown>(`${path}/verification`, { method: 'GET' }))
               })}>Load Mono evidence</Button>
             </Group>
-            {evidence != null && (
-              <Box component="pre" aria-label="Mono evidence" p="sm" bg="gray.0"
-                style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 400, overflow: 'auto' }}>
-                {JSON.stringify(evidence, null, 2)}
-              </Box>
-            )}
+            {evidence != null && <MonoEvidence evidence={evidence} />}
             {item.reviewReason && <Text size="sm">Review reason · {item.reviewReason}</Text>}
             {canReview && (
               <>
                 {!verified && <Alert color="yellow">
                   {item.status === 'VERIFICATION_FAILED'
                     ? 'Approval is blocked because Mono verification failed.'
-                    : 'Approval requires successful Mono verification. Reload details after verification completes.'}
+                    : item.providerOutcome === 'successful' && !item.providerVerifiedAt
+                      ? 'Mono has not supplied a verification time. Reload details before approving.'
+                      : item.providerOutcome === 'successful'
+                        ? 'The submission is not ready for staff review. Reload details to check its status.'
+                        : 'Approval requires successful Mono verification. Reload details after verification completes.'}
                 </Alert>}
-                <Textarea label="Review reason" description={`Required for approval or rejection. ${normalizedReason.length} of 2,000 characters entered (minimum 10).`} value={reason} maxLength={2000}
+                {!!missingDetails?.length && <Alert color="yellow">Approval requires the customer to complete {missingDetails.join(', ')}.</Alert>}
+                <Textarea label="Review reason" description="Required for approval or rejection. Use 10 to 2,000 characters."
+                  error={invalidReason && (normalizedReason.length ? `Enter ${10 - normalizedReason.length} more characters to enable a decision.` : 'Enter a review reason to enable a decision.')} value={reason} maxLength={2000}
                   onChange={event => setReason(event.currentTarget.value)} disabled={busy} autosize minRows={3} />
                 <Group>
                   <Button disabled={busy || invalidReason || !canApprove} onClick={() => review('APPROVE')}>Approve</Button>

@@ -63,7 +63,10 @@ test('staff loads evidence and reloads the submission version after a review con
     if (path.startsWith('/api/superadmin/kyc/documents')) expect(request.headers()['x-auth-scope']).toBe('staff')
     if (path.endsWith('/documents')) return route.fulfill({ json: { page: 1, limit: 20, data: current.status === 'APPROVED' ? [] : [current] } })
     if (path.endsWith('/files/front')) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })
-    if (path.endsWith('/verification')) return route.fulfill({ json: { data: { name: 'Example Customer' } } })
+    if (path.endsWith('/verification')) return route.fulfill({ json: { status: 'successful', data: {
+      personal_info: { first_name: 'Example', last_name: 'Customer', date_of_birth: '1990-01-05' },
+      identities: [{ id: 'nin', number: '00000001234' }], is_blacklisted: false,
+    } } })
     if (path.endsWith('/review')) {
       const body = request.postDataJSON()
       versions.push(body.expectedVersion)
@@ -92,6 +95,9 @@ test('staff loads evidence and reloads the submission version after a review con
   await expect(page.getByText(/Approval requires successful Mono/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Load Mono evidence' }).click()
   await expect(page.getByLabel('Mono evidence')).toContainText('Example Customer')
+  await expect(page.getByLabel('Mono evidence')).toContainText('5 January 1990')
+  await expect(page.getByLabel('Mono evidence')).toContainText('Ending in 1234')
+  await expect(page.getByLabel('Mono evidence')).not.toContainText('00000001234')
   const approve = page.getByRole('button', { name: 'Approve', exact: true })
   const reason = page.getByRole('textbox', { name: 'Review reason' })
   await expect(approve).toBeDisabled()

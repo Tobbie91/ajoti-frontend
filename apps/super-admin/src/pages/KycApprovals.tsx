@@ -486,7 +486,7 @@ function KycDetailDrawer({
             </SimpleGrid>
 
             {opened && record.status === 'PENDING' && documentReviewEnabled && (
-              <CustomerDocuments key={record.userId} userId={record.userId} needsDetails={needsCustomerDetails}
+              <CustomerDocuments key={record.userId} userId={record.userId} missingDetails={missingDetails}
                 onReviewed={() => { onAction(); onClose() }}>
                 {legacyActions}
               </CustomerDocuments>
