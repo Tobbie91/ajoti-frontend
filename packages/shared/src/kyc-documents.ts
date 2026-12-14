@@ -64,5 +64,5 @@ export function openKycDownload(url: string) {
 
 export function kycDocumentsEnabled(baseUrl: string, setting?: string) {
   return setting === 'true' ||
-    (setting !== 'false' && /^https:\/\/staging-api\.ajoti\.com\/?$/.test(baseUrl))
+    (setting !== 'false' && /^https:\/\/(staging-)?api\.ajoti\.com\/?$/.test(baseUrl))
 }
