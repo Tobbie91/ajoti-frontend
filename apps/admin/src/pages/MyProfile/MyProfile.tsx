@@ -1,3 +1,4 @@
+import { documentUpgradesEnabled } from "../Kyc/document-api";
 ﻿import { useState, useEffect } from "react";
 import {
     Text,
@@ -658,6 +659,7 @@ export function MyProfile() {
                 {(() => {
                     const level = kycStatus?.kycLevel ?? 0;
                     const step = kycStatus?.step;
+                    const documentUpgradePending = documentUpgradesEnabled && level >= 1 && level < 3 && kycStatus?.status === "PENDING";
                     const tierLabel = ["Unverified", "Level 1", "Level 2", "Level 3"][level] ?? `Level ${level}`;
                     const tierColor = ["#F59E0B", "#02A36E", "#2563EB", "#7C3AED"][level] ?? "#02A36E";
                     const tierBg = ["#FEF3C7", "#F0FDF4", "#EFF6FF", "#EDE9FE"][level] ?? "#F0FDF4";
@@ -698,13 +700,23 @@ export function MyProfile() {
                                     <button onClick={() => navigate("/kyc")} className="mt-1 w-full cursor-pointer rounded-xl bg-[#0b6b55] py-3 text-[13px] font-semibold text-white hover:bg-[#094f3e]">{kycStatus?.ninVerified || kycStatus?.bvnVerified ? "Resume Verification" : "Start Verification"}</button>
                                 </>
                             )}
-                            {(step === "PHOTO_REQUIRED" || step === "PROOF_OF_ADDRESS_REQUIRED") && kycStatus?.status === "PENDING" && <div className="rounded-xl border border-[#FEF3C7] bg-[#FFFBEB] px-4 py-3"><Text fw={500} className="text-[13px] text-[#D97706]">Level {level + 1} upgrade under review and is usually approved within 24 to 48 hours.</Text></div>}
-                            {level >= 1 && level < 3 && step !== "PHOTO_REQUIRED" && step !== "PROOF_OF_ADDRESS_REQUIRED" && (
+                            {documentUpgradePending && (
+                                <button onClick={() => navigate("/kyc")} className="w-full rounded-xl border border-[#FEF3C7] bg-[#FFFBEB] px-4 py-3 text-left text-sm font-semibold text-[#92400E]">
+                                    View Tier {level + 1} upgrade status
+                                </button>
+                            )}
+                            {!documentUpgradesEnabled && (step === "PHOTO_REQUIRED" || step === "PROOF_OF_ADDRESS_REQUIRED") && kycStatus?.status === "PENDING" && <div className="rounded-xl border border-[#FEF3C7] bg-[#FFFBEB] px-4 py-3"><Text fw={500} className="text-[13px] text-[#D97706]">Level {level + 1} upgrade under review and is usually approved within 24 to 48 hours.</Text></div>}
+                            {level >= 1 && level < 3 && (documentUpgradesEnabled ? !documentUpgradePending : step !== "PHOTO_REQUIRED" && step !== "PROOF_OF_ADDRESS_REQUIRED") && (
                                 <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
                                     <Text fw={600} className="mb-1 text-[13px] text-[#0F172A]">Upgrade to Level {level + 1}</Text>
                                     <Text fw={400} className="mb-3 text-[12px] text-[#6B7280]">Increase your limits to <strong>{nextLimits[level]?.single}</strong> per transaction and <strong>{nextLimits[level]?.daily}</strong> daily.</Text>
                                     <button onClick={() => navigate("/kyc")} className="w-full cursor-pointer rounded-xl bg-[#0F172A] py-2.5 text-[13px] font-semibold text-white hover:bg-[#1E293B]">Upgrade Now</button>
                                 </div>
+                            )}
+                            {documentUpgradesEnabled && level >= 3 && (
+                                <button onClick={() => navigate("/kyc")} className="w-full rounded-xl border border-[#E5E7EB] px-4 py-3 text-sm font-semibold">
+                                    View verification history
+                                </button>
                             )}
                             {level >= 3 && <div className="flex items-center gap-2 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4] px-4 py-3"><IconShieldCheck size={16} color="#02A36E" /><Text fw={500} className="text-[13px] text-[#065F46]">Your identity is fully verified. Maximum limits unlocked.</Text></div>}
                         </div>

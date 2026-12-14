@@ -1,3 +1,5 @@
+import { DocumentUpgrade } from "./DocumentUpgrade";
+import { documentUpgradesEnabled } from "./document-api";
 import { PendingReviewScreen, FullyVerifiedScreen } from "./KycStatusSections";
 import { ProvePendingScreen, UpgradePage } from "./KycUpgradeSections";
 import { OnboardingFlow, OnboardingDoneScreen } from "./KycOnboardingSections";
@@ -151,6 +153,10 @@ export function Kyc() {
     );
   }
 
+  if (documentUpgradesEnabled && kycData && (kycData.kycLevel >= 1 || (view !== "prove-pending" && view !== "smile-capture"))) {
+    return <DocumentUpgrade initialProfile={kycData} />;
+  }
+
   if (view === "rejected-l1") {
     const restart = async () => {
       setRestarting(true);
@@ -235,7 +241,7 @@ export function Kyc() {
   if (view === "onboarding-done") {
     return (
       <OnboardingDoneScreen
-        onContinue={() => setView("upgrade-l2")}
+        onContinue={() => documentUpgradesEnabled ? void loadStatus() : setView("upgrade-l2")}
         verificationSummary={kycData?.verificationSummary}
       />
     );

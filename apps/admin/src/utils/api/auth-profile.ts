@@ -124,6 +124,7 @@ export interface KycStatus {
   address?: string;
   city?: string;
   state?: string;
+  country?: string;
   lga?: string;
 }
 

@@ -1,3 +1,4 @@
+import { documentReviewEnabled, KycDocumentReviews } from '@/pages/KycDocumentReviews'
 import { ScrollToTop } from '@ajoti/shared/components'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AdminLayout } from '@/layouts'
@@ -43,6 +44,7 @@ function App() {
 
             <Route element={<RequirePermission permission="MANAGE_KYC" />}>
               <Route path="/kyc-approvals" element={<KycApprovals />} />
+              {documentReviewEnabled && <Route path="/kyc-approvals/documents" element={<KycDocumentReviews />} />}
             </Route>
             <Route element={<RequirePermission permission="VIEW_AUDIT_LOGS" />}>
               <Route path="/settings-logs" element={<SettingsLogs />} />

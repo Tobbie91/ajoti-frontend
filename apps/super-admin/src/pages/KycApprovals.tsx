@@ -1,3 +1,5 @@
+import { documentReviewEnabled } from './KycDocumentReviews'
+import { Link } from 'react-router-dom'
 import { ReportDownloads } from '@/components/ReportDownloads'
 import { collectReportPages } from '@/utils/report-export'
 import { buildReport } from '@/utils/report-builders'
@@ -740,6 +742,7 @@ export function KycApprovals() {
       <ReportDownloads title="KYC report" filename="kyc" disabled={loading || !!error || search !== debouncedSearch} filters={{ Tab: activeTab, Search: debouncedSearch }} load={async () => { const rows = await collectReportPages((page, limit) => activeTab === 'ISSUES' ? reportApi.listKycIssues({ page, limit }) : reportApi.listKycQueue({ page, limit, status: activeTab })); const query = debouncedSearch.toLowerCase(); return [buildReport('kyc', rows.filter(row => !query || `${row.user.firstName} ${row.user.lastName} ${row.user.email}`.toLowerCase().includes(query)), 'KYC queue')]; }} />
       <Group justify="space-between" align="center">
         <Title order={2}>KYC Approvals</Title>
+        {documentReviewEnabled && <Button component={Link} to="/kyc-approvals/documents" variant="light">Document review inbox</Button>}
         <Text fz="sm" c="dimmed">{total} record{total !== 1 ? 's' : ''}</Text>
       </Group>
 
