@@ -119,6 +119,14 @@ test('staff previews only the selected customer’s active documents in the KYC 
       const first = url.searchParams.get('page') === '1'
       return route.fulfill({ json: { limit: 1, data: [first ? { ...submission, id: 'other', userId: 'other' } : submission] } })
     }
+    if (path.endsWith('/documents/submission-1')) return route.fulfill({ json: {
+      ...submission, version: 7, status: 'REVIEW_REQUIRED', providerOutcome: 'successful', providerVerifiedAt: '2026-12-10T10:05:00Z',
+    } })
+    if (path.endsWith('/documents/submission-1/review')) {
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().postDataJSON()).toEqual({ decision: 'APPROVE', expectedVersion: 7, reason: 'Matched ID and verification.' })
+      return route.fulfill({ json: { ...submission, status: 'APPROVED', version: 8 } })
+    }
     if (path.endsWith('/submission-1/files/front')) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })
     if (path.includes('/kyc')) return route.fulfill({ json: { data: [], meta: { total: 0 } } })
     return route.fulfill({ json: { data: staff } })
@@ -128,4 +136,10 @@ test('staff previews only the selected customer’s active documents in the KYC 
   await drawer.getByRole('button', { name: 'View documents' }).click()
   await drawer.getByRole('button', { name: 'View Government ID front' }).click()
   await expect(drawer.getByRole('img', { name: 'Government ID front' })).toHaveJSProperty('naturalWidth', 1)
+  const approve = drawer.getByRole('button', { name: 'Approve', exact: true })
+  await expect(approve).toBeDisabled()
+  await drawer.getByRole('textbox', { name: 'Review reason' }).fill('Matched ID and verification.')
+  await approve.click()
+  await expect(page.getByText('KYC documents approved successfully.')).toBeVisible()
+  await expect(drawer).toBeHidden()
 })

@@ -1,3 +1,4 @@
+import { notifications } from '@mantine/notifications'
 import { Alert, Box, Button, Group, Loader, Paper, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -96,13 +97,17 @@ function DocumentFiles({ item }: { item: KycDocumentSubmission }) {
   )
 }
 
-export function CustomerDocuments({ userId }: { userId: string }) {
-  const [opened, setOpened] = useState(false)
+export function CustomerDocuments({ userId, onReviewed, needsDetails, children }: {
+  userId: string
+  onReviewed: () => void
+  needsDetails: boolean
+  children: React.ReactNode
+}) {
   const [item, setItem] = useState<KycDocumentSubmission | null>()
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!opened || !userId) return
+    if (!userId) return
     const controller = new AbortController()
     const { signal } = controller
     async function load() {
@@ -121,22 +126,26 @@ export function CustomerDocuments({ userId }: { userId: string }) {
     }
     void load().catch(err => { if (!signal.aborted) setError(errorText(err)) })
     return () => controller.abort()
-  }, [opened, userId])
+  }, [userId])
 
-  return (
-    <Stack gap="xs">
-      <Button variant="light" size="sm" onClick={() => setOpened(!opened)}>
-        {opened ? 'Hide documents' : 'View documents'}
-      </Button>
-      {opened && (error ? <Alert color="red">{error}</Alert>
-        : item === undefined ? <Loader size="sm" aria-label="Finding customer documents" />
-        : item?.files.length ? <DocumentFiles item={item} />
-        : <Text size="sm" c="dimmed">No documents are available for this customer in the active review queue.</Text>)}
-    </Stack>
+  if (error) return <Alert color="red">{error}</Alert>
+  if (item === undefined) return <Loader size="sm" aria-label="Finding customer documents" />
+  if (!item) return (
+    <>
+      <Text size="sm" c="dimmed">No documents are available for this customer in the active review queue.</Text>
+      {children}
+    </>
   )
+  return <DocumentReview id={item.id} userId={userId} needsDetails={needsDetails} onReviewed={onReviewed} />
 }
 
-function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void }) {
+function DocumentReview({ id, userId, needsDetails, onReviewed }: {
+  id: string
+  userId?: string
+  needsDetails?: boolean
+  onReviewed: () => void
+}) {
+  const [showFiles, setShowFiles] = useState(!userId)
   const path = `${root}/${encodeURIComponent(id)}`
   const [item, setItem] = useState<KycDocumentSubmission | null>(null)
   const [evidence, setEvidence] = useState<unknown>(null)
@@ -149,9 +158,10 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
     setItem(null)
     setEvidence(null)
     const latest = await authRequest<KycDocumentSubmission>(path, { method: 'GET' })
+    if (userId && latest.userId !== userId) throw new Error('This submission does not belong to the selected customer.')
     setItem(latest)
     return latest
-  }, [path])
+  }, [path, userId])
 
   useEffect(() => { void reload().catch(err => setError(errorText(err))) }, [reload])
 
@@ -166,7 +176,8 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
     }
   }
 
-  const canApprove = item?.status === 'REVIEW_REQUIRED' && item.providerOutcome === 'successful' && Boolean(item.providerVerifiedAt)
+  const verified = item?.status === 'REVIEW_REQUIRED' && item.providerOutcome === 'successful' && Boolean(item.providerVerifiedAt)
+  const canApprove = verified && !needsDetails
   const canReview = item && !['APPROVED', 'REJECTED'].includes(item.status)
   const normalizedReason = reason.trim()
   const invalidReason = normalizedReason.length < 10 || normalizedReason.length > 2_000
@@ -182,6 +193,7 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
         setItem(updated)
         setEvidence(null)
         setReason('')
+        notifications.show({ color: 'green', message: decision === 'APPROVE' ? 'KYC documents approved successfully.' : 'KYC documents rejected.' })
         onReviewed()
       } catch (err) {
         if (!(err instanceof ApiError) || err.code !== 409) throw err
@@ -210,7 +222,10 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
             {item.proofOfAddressType && <Text size="sm">{proofOfAddressTypes[item.proofOfAddressType as keyof typeof proofOfAddressTypes] ?? item.proofOfAddressType}</Text>}
             {item.address && <Text size="sm">{[item.address.address, item.address.city, item.address.state, item.address.country].filter(Boolean).join(', ')}</Text>}
             {item.governmentIdType === 'PVC_CARD' && <Alert>Mono verifies the customer’s identity. Compare its evidence with the Voter’s ID and review the document separately.</Alert>}
-            <DocumentFiles key={item.version} item={item} />
+            {userId && <Button variant="light" onClick={() => setShowFiles(!showFiles)}>
+              {showFiles ? 'Hide documents' : 'View documents'}
+            </Button>}
+            {showFiles && <DocumentFiles key={item.version} item={item} />}
             <Group align="center">
               <Text size="sm">Mono verification {item.providerOutcome ?? 'pending'}</Text>
               <Button variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
@@ -227,7 +242,7 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
             {item.reviewReason && <Text size="sm">Review reason · {item.reviewReason}</Text>}
             {canReview && (
               <>
-                {!canApprove && <Alert color="yellow">
+                {!verified && <Alert color="yellow">
                   {item.status === 'VERIFICATION_FAILED'
                     ? 'Approval is blocked because Mono verification failed.'
                     : 'Approval requires successful Mono verification. Reload details after verification completes.'}

@@ -1,3 +1,4 @@
+import { notifications } from '@mantine/notifications'
 import { CustomerDocuments, documentReviewEnabled } from './KycDocumentReviews'
 import { Link } from 'react-router-dom'
 import { ReportDownloads } from '@/components/ReportDownloads'
@@ -406,6 +407,7 @@ function KycDetailDrawer({
     setActionError(null)
     try {
       await approveKyc(record.userId)
+      notifications.show({ color: 'green', message: 'KYC approved successfully.' })
       onAction()
       onClose()
     } catch (e) {
@@ -421,6 +423,7 @@ function KycDetailDrawer({
     setActionError(null)
     try {
       await rejectKyc(record.userId, rejectionReason.trim())
+      notifications.show({ color: 'green', message: 'KYC rejected.' })
       closeReject()
       setRejectionReason('')
       onAction()
@@ -435,6 +438,12 @@ function KycDetailDrawer({
   const u = record?.user
   const missingDetails = record?.missingKycDetails ?? []
   const needsCustomerDetails = missingDetails.length > 0
+  const legacyActions = (
+    <Group>
+      <Button flex={1} color="green" leftSection={<IconCheck size={16} />} loading={actionLoading} disabled={needsCustomerDetails} onClick={handleApprove}>Approve</Button>
+      <Button flex={1} color="red" variant="light" leftSection={<IconX size={16} />} onClick={openReject}>Reject</Button>
+    </Group>
+  )
 
   return (
     <>
@@ -476,8 +485,11 @@ function KycDetailDrawer({
               <InfoRow label="Approval Source" value={record.approvalSource ? APPROVAL_SOURCE_LABEL[record.approvalSource] ?? record.approvalSource : '-'} />
             </SimpleGrid>
 
-            {opened && documentReviewEnabled && record.userId && (
-              <CustomerDocuments key={record.userId} userId={record.userId} />
+            {opened && record.status === 'PENDING' && documentReviewEnabled && (
+              <CustomerDocuments key={record.userId} userId={record.userId} needsDetails={needsCustomerDetails}
+                onReviewed={() => { onAction(); onClose() }}>
+                {legacyActions}
+              </CustomerDocuments>
             )}
 
             {record.nextOfKinName && (
@@ -547,15 +559,7 @@ function KycDetailDrawer({
               </Alert>
             )}
 
-            {record.status === 'PENDING' && (
-              <>
-                <Divider />
-                <Group>
-                  <Button flex={1} color="green" leftSection={<IconCheck size={16} />} loading={actionLoading} disabled={needsCustomerDetails} onClick={handleApprove}>Approve</Button>
-                  <Button flex={1} color="red" variant="light" leftSection={<IconX size={16} />} onClick={openReject}>Reject</Button>
-                </Group>
-              </>
-            )}
+            {record.status === 'PENDING' && !documentReviewEnabled && legacyActions}
 
             <Divider label="Manual Override" labelPosition="left" />
             <Stack gap="xs">
