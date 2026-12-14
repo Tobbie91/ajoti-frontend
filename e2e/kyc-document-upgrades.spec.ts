@@ -100,3 +100,28 @@ test('staff loads evidence and reloads the submission version after a review con
   await expect(page.getByText(/Tier 1 → Tier 2 · Approved/)).toBeVisible()
   expect(versions).toEqual([1, 2])
 })
+
+test('staff previews only the selected customer’s active documents in the KYC drawer', async ({ page }) => {
+  test.skip(!process.env.KYC_STAFF_E2E_URL, 'Requires document-enabled staff app')
+  const staff = { id: 'staff-1', role: 'STAFF', staffRole: 'SUPERADMIN' }
+  await page.addInitScript(value => localStorage.setItem('superadmin_user', JSON.stringify(value)), staff)
+  await page.route(url => url.pathname.startsWith('/api/'), route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname
+    if (path.endsWith('/kyc/member-1')) return route.fulfill({ json: {
+      userId: 'member-1', user: { firstName: 'Example', lastName: 'Customer' }, kycLevel: 1, status: 'PENDING',
+    } })
+    if (path.endsWith('/documents')) {
+      const first = url.searchParams.get('page') === '1'
+      return route.fulfill({ json: { limit: 1, data: [first ? { ...submission, id: 'other', userId: 'other' } : submission] } })
+    }
+    if (path.endsWith('/submission-1/files/front')) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })
+    if (path.includes('/kyc')) return route.fulfill({ json: { data: [], meta: { total: 0 } } })
+    return route.fulfill({ json: { data: staff } })
+  })
+  await page.goto(`${process.env.KYC_STAFF_E2E_URL}/kyc-approvals?userId=member-1`)
+  const drawer = page.getByRole('dialog', { name: 'KYC Review' })
+  await drawer.getByRole('button', { name: 'View documents' }).click()
+  await drawer.getByRole('button', { name: 'View Government ID front' }).click()
+  await expect(drawer.getByRole('img', { name: 'Government ID front' })).toHaveJSProperty('naturalWidth', 1)
+})

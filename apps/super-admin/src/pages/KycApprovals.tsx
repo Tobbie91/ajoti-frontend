@@ -1,4 +1,4 @@
-import { documentReviewEnabled } from './KycDocumentReviews'
+import { CustomerDocuments, documentReviewEnabled } from './KycDocumentReviews'
 import { Link } from 'react-router-dom'
 import { ReportDownloads } from '@/components/ReportDownloads'
 import { collectReportPages } from '@/utils/report-export'
@@ -475,6 +475,10 @@ function KycDetailDrawer({
               <InfoRow label="Reviewed" value={record.reviewedAt ? fmt(record.reviewedAt) : '-'} />
               <InfoRow label="Approval Source" value={record.approvalSource ? APPROVAL_SOURCE_LABEL[record.approvalSource] ?? record.approvalSource : '-'} />
             </SimpleGrid>
+
+            {opened && documentReviewEnabled && record.userId && (
+              <CustomerDocuments key={record.userId} userId={record.userId} />
+            )}
 
             {record.nextOfKinName && (
               <>

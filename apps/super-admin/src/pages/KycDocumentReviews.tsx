@@ -44,18 +44,91 @@ function DocumentPreview({ path, label }: { path: string; label: string }) {
     : <img alt={label} src={preview.url} style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain' }} />
 }
 
+function DocumentFiles({ item }: { item: KycDocumentSubmission }) {
+  const path = `${root}/${encodeURIComponent(item.id)}`
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function download(id: string) {
+    setBusy(true)
+    setError('')
+    try {
+      const { url } = await authRequest<{ url: string }>(`${path}/files/${encodeURIComponent(id)}/link`, { method: 'GET' })
+      openKycDownload(url)
+    } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      {error && <Alert color="red">{error}</Alert>}
+      <Group gap="xs">
+        {item.files.map(file => (
+          <Group key={file.id} gap="xs">
+            <Button size="xs" variant="outline" onClick={() => setViewing(viewing === file.id ? null : file.id)}>
+              {viewing === file.id ? 'Close' : 'View'} {kycDocumentFileLabels[file.field] ?? 'document'}
+            </Button>
+            <Button variant="light" size="xs" disabled={busy} onClick={() => void download(file.id)}>Download {kycDocumentFileLabels[file.field] ?? 'document'}</Button>
+          </Group>
+        ))}
+      </Group>
+      {item.files.filter(file => file.id === viewing).map(file => (
+        <DocumentPreview key={file.id} path={`${path}/files/${encodeURIComponent(file.id)}`} label={kycDocumentFileLabels[file.field] ?? 'Document'} />
+      ))}
+    </>
+  )
+}
+
+export function CustomerDocuments({ userId }: { userId: string }) {
+  const [opened, setOpened] = useState(false)
+  const [item, setItem] = useState<KycDocumentSubmission | null>()
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!opened || !userId) return
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load() {
+      setError('')
+      setItem(undefined)
+      // The staff inbox exposes only active submissions and has no customer filter.
+      for (let page = 1; !signal.aborted; page++) {
+        const result = await authRequest<KycDocumentPage>(`${root}?page=${page}`, { method: 'GET', signal })
+        if (signal.aborted) return
+        const match = result.data.find(row => row.userId === userId)
+        if (match || !result.limit || result.data.length < result.limit) {
+          setItem(match ?? null)
+          return
+        }
+      }
+    }
+    void load().catch(err => { if (!signal.aborted) setError(errorText(err)) })
+    return () => controller.abort()
+  }, [opened, userId])
+
+  return (
+    <Stack gap="xs">
+      <Button variant="light" size="sm" onClick={() => setOpened(!opened)}>
+        {opened ? 'Hide documents' : 'View documents'}
+      </Button>
+      {opened && (error ? <Alert color="red">{error}</Alert>
+        : item === undefined ? <Loader size="sm" aria-label="Finding customer documents" />
+        : item?.files.length ? <DocumentFiles item={item} />
+        : <Text size="sm" c="dimmed">No documents are available for this customer in the active review queue.</Text>)}
+    </Stack>
+  )
+}
+
 function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void }) {
   const path = `${root}/${encodeURIComponent(id)}`
   const [item, setItem] = useState<KycDocumentSubmission | null>(null)
   const [evidence, setEvidence] = useState<unknown>(null)
-  const [viewing, setViewing] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
 
   const reload = useCallback(async () => {
-    setViewing(null)
     setItem(null)
     setEvidence(null)
     const latest = await authRequest<KycDocumentSubmission>(path, { method: 'GET' })
@@ -89,7 +162,6 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
           method: 'POST',
           body: JSON.stringify({ decision, expectedVersion: item.version, reason: normalizedReason }),
         })
-        setViewing(null)
         setItem(updated)
         setEvidence(null)
         setReason('')
@@ -121,22 +193,7 @@ function DocumentReview({ id, onReviewed }: { id: string; onReviewed: () => void
             {item.proofOfAddressType && <Text size="sm">{proofOfAddressTypes[item.proofOfAddressType as keyof typeof proofOfAddressTypes] ?? item.proofOfAddressType}</Text>}
             {item.address && <Text size="sm">{[item.address.address, item.address.city, item.address.state, item.address.country].filter(Boolean).join(', ')}</Text>}
             {item.governmentIdType === 'PVC_CARD' && <Alert>Mono verifies the customer’s identity. Compare its evidence with the Voter’s ID and review the document separately.</Alert>}
-            <Group gap="xs">
-              {item.files.map(file => (
-                <Group key={file.id} gap="xs">
-                  <Button size="xs" variant="outline" onClick={() => setViewing(viewing === file.id ? null : file.id)}>
-                    {viewing === file.id ? 'Close' : 'View'} {kycDocumentFileLabels[file.field] ?? 'document'}
-                  </Button>
-                  <Button variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
-                    const { url } = await authRequest<{ url: string }>(`${path}/files/${encodeURIComponent(file.id)}/link`, { method: 'GET' })
-                    openKycDownload(url)
-                  })}>Download {kycDocumentFileLabels[file.field] ?? 'document'}</Button>
-                </Group>
-              ))}
-            </Group>
-            {item.files.filter(file => file.id === viewing).map(file => (
-              <DocumentPreview key={file.id} path={`${path}/files/${encodeURIComponent(file.id)}`} label={kycDocumentFileLabels[file.field] ?? 'Document'} />
-            ))}
+            <DocumentFiles key={item.version} item={item} />
             <Group align="center">
               <Text size="sm">Mono verification {item.providerOutcome ?? 'pending'}</Text>
               <Button variant="light" size="xs" disabled={busy} onClick={() => void run(async () => {
