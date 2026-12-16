@@ -39,6 +39,7 @@ export function GrowthTab({
   setContributions,
   contributionAmountKobo,
   circleId,
+  circleName,
   membershipId,
   slotNumber,
   paymentAllowed = true,
@@ -59,6 +60,7 @@ export function GrowthTab({
   ) => void;
   contributionAmountKobo: string | number;
   circleId: string;
+  circleName: string;
   membershipId?: string;
   slotNumber?: number;
   paymentAllowed?: boolean;
@@ -116,6 +118,7 @@ export function GrowthTab({
         opened={modalOpen}
         onClose={() => setModalOpen(false)}
         circleId={circleId}
+        circleName={circleName}
         membershipId={membershipId}
         slotNumber={slotNumber}
         currentCycleNumber={currentCycleNumber}

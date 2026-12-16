@@ -417,6 +417,7 @@ export function GrowthActivities() {
         {personalReadError && <Text role="alert" c="red">Unable to load your contribution history. Payment controls are unavailable until you refresh successfully.</Text>}
         {activeTab === "Growth & Activities" && approvedMember && !personalReadError && (
           <GrowthTab
+            circleName={circle.name}
             key={slot?.membershipId ?? id}
             membershipId={slot?.membershipId}
             slotNumber={slot?.slotNumber}
@@ -454,6 +455,7 @@ export function GrowthActivities() {
 
       {/* Shared Pay-contribution modal — opens from the yellow top banner. */}
       <PayContributionModal
+        circleName={circle.name}
         opened={payModalOpen && slotCanPay && !personalReadError}
         membershipId={slot?.membershipId}
         slotNumber={slot?.slotNumber}

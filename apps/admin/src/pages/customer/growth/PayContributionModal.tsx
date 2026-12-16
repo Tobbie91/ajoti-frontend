@@ -1,6 +1,6 @@
 import { kobo, formatKobo } from "@/utils/kobo";
 import { useEffect, useState } from "react";
-import { Modal, Text } from "@mantine/core";
+import { Button, Modal, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
@@ -13,6 +13,7 @@ export interface PayContributionModalProps {
   opened: boolean;
   onClose: () => void;
   circleId: string;
+  circleName: string;
   membershipId?: string;
   slotNumber?: number;
   currentCycleNumber?: number;
@@ -31,6 +32,7 @@ export function PayContributionModal({
   opened,
   onClose,
   circleId,
+  circleName,
   membershipId,
   slotNumber,
   currentCycleNumber,
@@ -57,6 +59,9 @@ export function PayContributionModal({
   const hasAvailableFunds =
     walletAvailable !== null && amountKobo !== null && amountKobo > 0n && walletAvailable > 0n;
   const isEarlyPayment = nextCycleNumber != null && currentCycleNumber != null && nextCycleNumber > currentCycleNumber;
+  const [confirmedTarget, setConfirmedTarget] = useState<string | null>(null);
+  const earlyTarget = JSON.stringify([circleId, membershipId, slotNumber, nextCycleNumber, contributionAmountKobo]);
+  const needsEarlyConfirmation = isEarlyPayment && confirmedTarget !== earlyTarget;
   const displayedCycleNumber = step === "done" ? submittedCycleNumber ?? nextCycleNumber : nextCycleNumber;
 
   const deadlineFormatted = nextDeadline
@@ -73,7 +78,10 @@ export function PayContributionModal({
 
   // Reset to idle + fetch wallet whenever the modal opens.
   useEffect(() => {
-    if (!opened) return;
+    if (!opened) {
+      setConfirmedTarget(null);
+      return;
+    }
     setStep("idle");
     setErrorMsg("");
     setDebtRecovery(null);
@@ -87,7 +95,7 @@ export function PayContributionModal({
   }, [opened]);
 
   async function handleConfirm() {
-    if (nextCycleNumber == null || amountKobo === null || !hasAvailableFunds || walletError) return;
+    if (needsEarlyConfirmation || nextCycleNumber == null || amountKobo === null || !hasAvailableFunds || walletError) return;
     const cycleBeingPaid = nextCycleNumber;
     setSubmittedCycleNumber(cycleBeingPaid);
     setStep("submitting");
@@ -131,6 +139,32 @@ export function PayContributionModal({
       setErrorMsg(e instanceof Error ? e.message : "Something went wrong");
       setStep("error");
     }
+  }
+
+  if (opened && needsEarlyConfirmation && (step === "idle" || step === "error")) {
+    const slot = slotNumber != null ? `Slot ${slotNumber}` : "this slot";
+    return (
+      <Modal opened onClose={onClose} title={`Pay Cycle ${nextCycleNumber} early?`} centered radius="md">
+        <div className="flex flex-col gap-4">
+          <div className="rounded-xl bg-[#F0FDF4] p-4 text-[#164E3C]">
+            <Text fw={600} style={{ overflowWrap: "anywhere" }}>{circleName}</Text>
+            <Text fw={700} size="lg">{slotNumber != null && `Slot ${slotNumber} · `}Cycle {nextCycleNumber}</Text>
+            <Text size="sm">{formatNaira(contributionAmountKobo)} remaining</Text>
+          </div>
+          <Text size="sm">
+            Cycle {currentCycleNumber} is already paid for {slot}. You’re about to pay ahead for the same slot.
+          </Text>
+          <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
+            <Text size="sm" fw={600}>This payment won’t cover another slot.</Text>
+            <Text size="sm">If you meant to pay for a different slot, go back and select it first.</Text>
+          </div>
+          <Button variant="default" data-autofocus onClick={onClose}>Go back</Button>
+          <Button color="#026B50" onClick={() => setConfirmedTarget(earlyTarget)}>
+            Continue to Cycle {nextCycleNumber}{slotNumber != null && ` · Slot ${slotNumber}`}
+          </Button>
+        </div>
+      </Modal>
+    );
   }
 
   return (

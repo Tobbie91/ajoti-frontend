@@ -18,6 +18,7 @@ test('a member can continue paying through the final future cycle while the grou
   await page.goto('/rosca?tab=joined', { waitUntil: 'domcontentloaded' })
   for (const cycle of [4, 5]) {
     await page.getByRole('button', { name: `Pay Cycle ${cycle} Early`, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: `Continue to Cycle ${cycle}` }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm & Pay' }).click()
     await expect.poll(() => submitted).toEqual(cycle === 4 ? [4] : [4, 5])
     await expect(page.getByRole('dialog')).toHaveCount(0)

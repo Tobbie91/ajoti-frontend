@@ -1015,6 +1015,7 @@ export function Rosca() {
       <PayContributionModal
         opened={payPlan !== null}
         onClose={() => setPayPlan(null)}
+        circleName={payPlan?.name ?? ""}
         circleId={payPlan?.id ?? ""}
         membershipId={payPlan?.membershipId}
         slotNumber={payPlan?.slotNumber}
