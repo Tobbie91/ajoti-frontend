@@ -1014,6 +1014,15 @@ export function Rosca() {
           without navigating away from the Ajo page. */}
       <PayContributionModal
         opened={payPlan !== null}
+        otherSlots={payPlan && payPlan.membershipId ? joinedGroups.flatMap(group =>
+          group.id === payPlan.id && group.membershipId && group.membershipId !== payPlan.membershipId &&
+          group.slotNumber != null && group.membershipStatus === "ACTIVE" && !group.progressUnavailable &&
+          group.currentCycle === payPlan.currentCycle && group.nextContributionCycle === group.currentCycle &&
+          (kobo(group.currentCycleOutstandingKobo) ?? 0n) > 0n
+            ? [{ membershipId: group.membershipId, slotNumber: group.slotNumber,
+                outstandingKobo: group.currentCycleOutstandingKobo, select: () => setPayPlan(group) }]
+            : []
+        ) : []}
         onClose={() => setPayPlan(null)}
         circleName={payPlan?.name ?? ""}
         circleId={payPlan?.id ?? ""}

@@ -9,7 +9,15 @@ import { formatNaira } from "./utils";
 
 type Step = "idle" | "submitting" | "done" | "debt" | "pending" | "error";
 
+export interface SlotChoice {
+  membershipId: string;
+  slotNumber: number;
+  outstandingKobo: string;
+  select: () => void;
+}
+
 export interface PayContributionModalProps {
+  otherSlots?: SlotChoice[];
   opened: boolean;
   onClose: () => void;
   circleId: string;
@@ -29,6 +37,7 @@ export interface PayContributionModalProps {
 }
 
 export function PayContributionModal({
+  otherSlots = [],
   opened,
   onClose,
   circleId,
@@ -144,7 +153,7 @@ export function PayContributionModal({
   if (opened && needsEarlyConfirmation && (step === "idle" || step === "error")) {
     const slot = slotNumber != null ? `Slot ${slotNumber}` : "this slot";
     return (
-      <Modal opened onClose={onClose} title={`Pay Cycle ${nextCycleNumber} early?`} centered radius="md">
+      <Modal opened onClose={onClose} title={otherSlots.length ? "Did you mean to pay another slot?" : `Pay Cycle ${nextCycleNumber} early?`} centered radius="md">
         <div className="flex flex-col gap-4">
           <div className="rounded-xl bg-[#F0FDF4] p-4 text-[#164E3C]">
             <Text fw={600} style={{ overflowWrap: "anywhere" }}>{circleName}</Text>
@@ -156,10 +165,16 @@ export function PayContributionModal({
           </Text>
           <div className="rounded-lg bg-[#FEF3C7] p-3 text-[#92400E]">
             <Text size="sm" fw={600}>This payment won’t cover another slot.</Text>
-            <Text size="sm">If you meant to pay for a different slot, go back and select it first.</Text>
+            <Text size="sm">{otherSlots.length ? "Choose a slot below to review its current payment before paying." : "If you meant to pay for a different slot, go back and select it first."}</Text>
           </div>
+          {otherSlots.map(other => (
+            <div key={other.membershipId} className="flex flex-col gap-2">
+              <Text size="sm" fw={600}>Slot {other.slotNumber} · Cycle {currentCycleNumber} · {formatNaira(other.outstandingKobo)} outstanding</Text>
+              <Button color="#026B50" onClick={other.select}>Pay Slot {other.slotNumber} instead</Button>
+            </div>
+          ))}
           <Button variant="default" data-autofocus onClick={onClose}>Go back</Button>
-          <Button color="#026B50" onClick={() => setConfirmedTarget(earlyTarget)}>
+          <Button variant={otherSlots.length ? "outline" : "filled"} color="#026B50" onClick={() => setConfirmedTarget(earlyTarget)}>
             Continue to Cycle {nextCycleNumber}{slotNumber != null && ` · Slot ${slotNumber}`}
           </Button>
         </div>

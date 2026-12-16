@@ -27,7 +27,7 @@ import {
   type CircleMember,
 } from "@/utils/api";
 import { formatNaira, getRatingColor } from "./utils";
-import { PayContributionModal } from "./PayContributionModal";
+import { PayContributionModal, type SlotChoice } from "./PayContributionModal";
 
 // ── Growth & Activities Tab ───────────────────────────────────────────────────
 
@@ -40,6 +40,7 @@ export function GrowthTab({
   contributionAmountKobo,
   circleId,
   circleName,
+  otherSlots,
   membershipId,
   slotNumber,
   paymentAllowed = true,
@@ -61,6 +62,7 @@ export function GrowthTab({
   contributionAmountKobo: string | number;
   circleId: string;
   circleName: string;
+  otherSlots: SlotChoice[];
   membershipId?: string;
   slotNumber?: number;
   paymentAllowed?: boolean;
@@ -119,6 +121,7 @@ export function GrowthTab({
         onClose={() => setModalOpen(false)}
         circleId={circleId}
         circleName={circleName}
+        otherSlots={otherSlots}
         membershipId={membershipId}
         slotNumber={slotNumber}
         currentCycleNumber={currentCycleNumber}

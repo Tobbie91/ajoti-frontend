@@ -97,6 +97,7 @@ export function GrowthActivities() {
   const [schedules, setSchedules] = useState<RoscaSchedule[]>([]);
   const [personalReadError, setPersonalReadError] = useState(false);
   const [contributions, setContributions] = useState<CircleContribution[]>([]);
+  const [otherBalances, setOtherBalances] = useState<Record<string, string>>({});
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [userTrustScore, setUserTrustScore] = useState<number | null>(null);
 
@@ -115,6 +116,7 @@ export function GrowthActivities() {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
+    setOtherBalances({});
     getRoscaCircle(id).then(async c => {
       const access = circleAccess(c, currentUserId);
       if (!access.view) throw new Error('Group activity is unavailable for this membership.');
@@ -126,6 +128,22 @@ export function GrowthActivities() {
         canReadSlot ? getCircleContributions(id, slot?.membershipId).then(rows => ({ rows, failed: false })).catch(() => ({ rows: [], failed: true })) : Promise.resolve({ rows: [], failed: access.approvedMember }),
         getTrustScore().catch(() => null),
       ]);
+      const current = Number(c.currentCycle ?? 1);
+      const amount = kobo(c.contributionAmount);
+      const paid = sumKobo(contrib.rows.filter(row => row.cycleNumber === current).map(row => row.amount));
+      if (slot?.status === "ACTIVE" && !contrib.failed && amount !== null && amount > 0n &&
+          paid !== null && paid >= amount && c.status === "ACTIVE" &&
+          s.some(row => row.cycleNumber === current && ["IN_PROGRESS", "UPCOMING"].includes(row.status ?? ""))) {
+        for (const other of slots) {
+          if (other.status !== "ACTIVE" || other.membershipId === slot.membershipId) continue;
+          void getCircleContributions(id, other.membershipId).then(rows => {
+            const credited = sumKobo(rows.filter(row => row.cycleNumber === current).map(row => row.amount));
+            if (!cancelled && credited !== null && credited < amount) {
+              setOtherBalances(prev => ({ ...prev, [other.membershipId]: String(amount - credited) }));
+            }
+          }).catch(() => { /* Only offer a switch when the balance is known. */ });
+        }
+      }
       return [c, s, contrib, ts] as const;
     })
       .then(([c, s, contrib, ts]) => {
@@ -173,6 +191,25 @@ export function GrowthActivities() {
   const slots = approvedCircleSlots(circle, currentUserId);
   const slot = requestedSlot ? slots.find((item) => item.membershipId === requestedSlot) : slots[0];
   const slotCanPay = slot ? slot.status === "ACTIVE" : !requestedSlot && (circle.maxSlotsPerUser ?? 1) === 1;
+  function selectSlot(membershipId: string, reviewPayment: boolean) {
+    if (membershipId === requestedSlot) return;
+    setLoading(true);
+    setPayModalOpen(reviewPayment);
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      next.set("membershipId", membershipId);
+      next.delete("pay");
+      next.delete("action");
+      return next;
+    }, { replace: true });
+  }
+  const otherSlots = slots.filter(other => other.membershipId !== slot?.membershipId &&
+    other.status === "ACTIVE" && otherBalances[other.membershipId]).map(other => ({
+      membershipId: other.membershipId,
+      slotNumber: other.slotNumber,
+      outstandingKobo: otherBalances[other.membershipId],
+      select: () => selectSlot(other.membershipId, true),
+    }));
   const members = circle.members ?? [];
   const adminName = circle.admin
     ? `${circle.admin.firstName} ${circle.admin.lastName}`.trim()
@@ -259,17 +296,7 @@ export function GrowthActivities() {
             label="Participation slot"
             value={slot?.membershipId ?? null}
             allowDeselect={false}
-            onChange={(value) => {
-              if (!value) return;
-              setPayModalOpen(false);
-              setSearchParams((params) => {
-                const next = new URLSearchParams(params);
-                next.set("membershipId", value);
-                next.delete("pay");
-                next.delete("action");
-                return next;
-              }, { replace: true });
-            }}
+            onChange={value => { if (value) selectSlot(value, false); }}
             data={slots.map((item) => ({
               value: item.membershipId,
               label: `Slot ${item.slotNumber} · ${item.status} · Payout position ${item.payoutPosition ?? "Unassigned"}`,
@@ -417,6 +444,7 @@ export function GrowthActivities() {
         {personalReadError && <Text role="alert" c="red">Unable to load your contribution history. Payment controls are unavailable until you refresh successfully.</Text>}
         {activeTab === "Growth & Activities" && approvedMember && !personalReadError && (
           <GrowthTab
+            otherSlots={otherSlots}
             circleName={circle.name}
             key={slot?.membershipId ?? id}
             membershipId={slot?.membershipId}
@@ -455,6 +483,7 @@ export function GrowthActivities() {
 
       {/* Shared Pay-contribution modal — opens from the yellow top banner. */}
       <PayContributionModal
+        otherSlots={otherSlots}
         circleName={circle.name}
         opened={payModalOpen && slotCanPay && !personalReadError}
         membershipId={slot?.membershipId}
